@@ -260,21 +260,22 @@ public sealed class ParsersAndHelpersTests
     }
 
     [Fact]
-    public void WotWProfileParser_ReadsSlotAndArrayFormats()
+    public void WotWProfileParser_ReadsRealRedHorizonFormatAndFallbacks()
     {
-        const string json = """
+        const string realJson = """
             {
-              "slots": {
-                "tripod": "legacy05.module3-active-26369083"
-              },
-              "enabledModIds": [
-                "legacy05.module3-active-26369083-og"
-              ]
+              "formatVersion": 1,
+              "enabledTripodModId": "legacy05.module3-active-26369083",
+              "enabledCreatureModIds": ["example.creature"],
+              "enabledContentModIds": ["example.content"],
+              "enabledLocalModIds": ["legacy05.module3-active-26369083-og"]
             }
             """;
 
-        var ids = WotWProfileParser.ParseEnabledModIds(json);
+        var ids = WotWProfileParser.ParseEnabledModIds(realJson);
         Assert.Contains("legacy05.module3-active-26369083", ids);
+        Assert.Contains("example.creature", ids);
+        Assert.Contains("example.content", ids);
         Assert.Contains("legacy05.module3-active-26369083-og", ids);
         Assert.Empty(WotWProfileParser.ParseEnabledModIds("{ invalid json"));
     }

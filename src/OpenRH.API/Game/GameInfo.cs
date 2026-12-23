@@ -102,32 +102,34 @@ public static class WotWProfileParser
                 return ids;
             }
 
-            // Standard slot-keyed object: { "slots": { "tripod": "legacy05.module3-active-26369083" } }
-            // or flat string/array fields used across SDK versions.
+            // Actual Red Horizon formatVersion 1 fields:
+            // enabledTripodModId, enabledCreatureModIds, enabledContentModIds, enabledLocalModIds.
+            foreach (var singleKey in new[] { "enabledTripodModId", "selectedTripodModId", "activeModId" })
+            {
+                if (root.TryGetProperty(singleKey, out var singleVal))
+                {
+                    AddIfModId(ids, singleVal);
+                }
+            }
+
+            foreach (var arrayKey in new[] { "enabledCreatureModIds", "enabledContentModIds", "enabledLocalModIds", "enabledModIds" })
+            {
+                if (root.TryGetProperty(arrayKey, out var arrayVal) && arrayVal.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in arrayVal.EnumerateArray())
+                    {
+                        AddIfModId(ids, item);
+                    }
+                }
+            }
+
+            // Legacy/fallback slot-keyed object: { "slots": { "tripod": "..." } }
             if (root.TryGetProperty("slots", out var slots) && slots.ValueKind == JsonValueKind.Object)
             {
                 foreach (var prop in slots.EnumerateObject())
                 {
                     AddIfModId(ids, prop.Value);
                 }
-            }
-
-            if (root.TryGetProperty("enabledModIds", out var enabledList) && enabledList.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var item in enabledList.EnumerateArray())
-                {
-                    AddIfModId(ids, item);
-                }
-            }
-
-            if (root.TryGetProperty("selectedTripodModId", out var selectedTripod))
-            {
-                AddIfModId(ids, selectedTripod);
-            }
-
-            if (root.TryGetProperty("activeModId", out var activeMod))
-            {
-                AddIfModId(ids, activeMod);
             }
         }
         catch
