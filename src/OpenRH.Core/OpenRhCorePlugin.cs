@@ -166,10 +166,10 @@ public sealed class OpenRhCorePlugin : MelonPlugin
             Id: "openrh.core.event.tripod-rise-finished",
             ModuleId: CoreModuleId,
             TargetTypeName: "TripodRiseManager",
-            TargetMethodName: "RiseFinished",
+            TargetMethodName: "AIGo",
             TestedBuilds: new long[] { 27615308 },
             Postfix: risePostfix,
-            Description: "Emits TripodRiseFinishedEvent when a tripod finishes rising."));
+            Description: "Emits TripodRiseFinishedEvent when TripodRiseManager.AIGo hands control to tripod AI."));
 
         var uberPostfix = typeof(CoreEventBridge).GetMethod(
             nameof(CoreEventBridge.OnConvertToUberPostfix),

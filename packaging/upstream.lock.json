@@ -38,6 +38,14 @@
       "exeSha256": "7549ea2fb78962c2111b1bb45f5caddfa758d101794f28286a0319cf31323043",
       "exeSizeBytes": 15261624,
       "licence": "MIT"
+    },
+    "cpp2ilStrippedCodeRegPlugin": {
+      "version": "2022.1.0-pre-release.21",
+      "filename": "Cpp2IL.Plugin.StrippedCodeRegSupport.dll",
+      "url": "https://github.com/SamboyCoding/Cpp2IL/releases/download/2022.1.0-pre-release.21/Cpp2IL.Plugin.StrippedCodeRegSupport.dll",
+      "sha256": "2cc4f8c66541f18b4daed5410149ee7859c3190454d30bda5ccd0895d2989ee6",
+      "sizeBytes": 10752,
+      "licence": "MIT"
     }
   }
 }

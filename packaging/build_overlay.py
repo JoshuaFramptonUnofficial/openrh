@@ -142,6 +142,11 @@ def fetch_and_extract_upstream(lock: dict, cache_dir: Path) -> dict[str, Path]:
         assets["dotnetPortable"]["url"],
     )
     cpp2il_exe = ensure_cpp2il_exe(downloads, assets["cpp2il"])
+    scrs_dll = ensure_verified_file(
+        downloads / assets["cpp2ilStrippedCodeRegPlugin"]["filename"],
+        assets["cpp2ilStrippedCodeRegPlugin"]["sha256"],
+        assets["cpp2ilStrippedCodeRegPlugin"]["url"],
+    )
 
     ml_dir = upstream / "melonloader"
     ud_dir = upstream / "unity-deps"
@@ -164,6 +169,7 @@ def fetch_and_extract_upstream(lock: dict, cache_dir: Path) -> dict[str, Path]:
         "unity_deps": ud_dir,
         "dotnet": dn_dir,
         "cpp2il_exe": c2_target,
+        "cpp2il_scrs_dll": scrs_dll,
     }
 
 
@@ -211,6 +217,10 @@ def assemble_overlay_tree(
     cpp2il_dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(upstream_paths["cpp2il_exe"], cpp2il_dest)
 
+    scrs_dest = gen_dir / "Cpp2IL" / "Plugins" / "Cpp2IL.Plugin.StrippedCodeRegSupport.dll"
+    scrs_dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(upstream_paths["cpp2il_scrs_dll"], scrs_dest)
+
     ud_dest = gen_dir / "UnityDependencies"
     shutil.copytree(upstream_paths["unity_deps"], ud_dest, dirs_exist_ok=True)
 
@@ -218,6 +228,7 @@ def assemble_overlay_tree(
         "[Il2CppAssemblyGenerator]\n"
         f'UnityVersion = "{lock["unityVersion"]}"\n'
         f'DumperVersion = "{lock["assets"]["cpp2il"]["version"]}"\n'
+        f'DumperSCRSVersion = "{lock["assets"]["cpp2ilStrippedCodeRegPlugin"]["version"]}"\n'
     )
     (gen_dir / "Config.cfg").write_text(gen_cfg, encoding="utf-8", newline="\n")
 
