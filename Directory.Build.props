@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <OpenRHVersion>0.1.0</OpenRHVersion>
+    <Version>$(OpenRHVersion)</Version>
+    <AssemblyVersion>$(OpenRHVersion).0</AssemblyVersion>
+    <FileVersion>$(OpenRHVersion).0</FileVersion>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <!-- Allow overriding the upstream cache directory so exFAT/CI builds stay fast. -->
+    <OpenRHCacheDir Condition="'$(OpenRHCacheDir)' == '' and '$(OPENRH_CACHE_DIR)' != ''">$(OPENRH_CACHE_DIR)</OpenRHCacheDir>
+    <OpenRHCacheDir Condition="'$(OpenRHCacheDir)' == ''">$(MSBuildThisFileDirectory).cache</OpenRHCacheDir>
+    <MelonLoaderNet6Dir>$(OpenRHCacheDir)/upstream/melonloader/MelonLoader/net6</MelonLoaderNet6Dir>
+  </PropertyGroup>
+</Project>

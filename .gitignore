@@ -1,0 +1,14 @@
+bin/
+obj/
+out/
+dist/
+.cache/
+.upstream/
+*.user
+*.suo
+*.log
+*.zip
+.vs/
+.idea/
+__pycache__/
+*.pyc

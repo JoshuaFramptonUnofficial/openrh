@@ -1,0 +1,15 @@
+* text=auto eol=lf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.sln text eol=lf
+*.props text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.cfg text eol=lf
+*.toml text eol=lf
+*.dll binary
+*.exe binary
+*.zip binary
+*.pdb binary
