@@ -30,3 +30,7 @@ OpenRH packages and builds on top of the following open-source and vendor runtim
 - **Upstream:** Microsoft Corporation (`dotnet-runtime-6.0.36-win-x64.zip`, `https://builds.dotnet.microsoft.com/`)
 - **Licence:** MIT License (with Microsoft third-party notices bundled in `MelonLoader/Dependencies/dotnet/ThirdPartyNotices.txt`)
 - **Usage:** Self-contained portable .NET 6 runtime for Windows players so MelonLoader never downloads runtime installers at game launch.
+
+## Acknowledgements
+- **Ztmy** — Credit for the per-subsystem runtime fault-isolation / circuit-breaker design pattern (`RhFaultGuard`), prefab marker-transform gating ideas, and the independent discovery of the game's `clean_walk` Root speaker volume attenuation from *Ztmy Loader 0.9.0*.
+

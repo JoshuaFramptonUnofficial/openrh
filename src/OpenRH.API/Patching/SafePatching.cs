@@ -49,6 +49,7 @@ public sealed record SafePatchDescriptor(
     MethodInfo? Prefix = null,
     MethodInfo? Postfix = null,
     MethodInfo? Transpiler = null,
+    MethodInfo? Finalizer = null,
     IReadOnlyList<string>? ParameterTypeNames = null,
     string? Description = null);
 
@@ -81,7 +82,8 @@ public interface ISafePatchEngine
         MethodBase target,
         MethodInfo? prefix,
         MethodInfo? postfix,
-        MethodInfo? transpiler);
+        MethodInfo? transpiler,
+        MethodInfo? finalizer = null);
 }
 
 /// <summary>
@@ -131,7 +133,7 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
             throw new ArgumentException("Patch Id is required.", nameof(descriptor));
         }
 
-        if (descriptor.Prefix is null && descriptor.Postfix is null && descriptor.Transpiler is null)
+        if (descriptor.Prefix is null && descriptor.Postfix is null && descriptor.Transpiler is null && descriptor.Finalizer is null)
         {
             return Record(new SafePatchResult(
                 descriptor.Id,
@@ -140,7 +142,7 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
                 descriptor.TargetTypeName,
                 descriptor.TargetMethodName,
                 descriptor.TestedBuilds,
-                Reason: "Patch declared no Prefix, Postfix, or Transpiler method."));
+                Reason: "Patch declared no Prefix, Postfix, Transpiler, or Finalizer method."));
         }
 
         if (_isDisabledByConfig(descriptor.Id))
@@ -224,7 +226,8 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
                 resolvedMethod,
                 descriptor.Prefix,
                 descriptor.Postfix,
-                descriptor.Transpiler);
+                descriptor.Transpiler,
+                descriptor.Finalizer);
         }
         catch (Exception ex)
         {
@@ -285,6 +288,7 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
             var prefix = holderType.GetMethod("Prefix", patchFlags);
             var postfix = holderType.GetMethod("Postfix", patchFlags);
             var transpiler = holderType.GetMethod("Transpiler", patchFlags);
+            var finalizer = holderType.GetMethod("Finalizer", patchFlags);
 
             foreach (var attr in attrs)
             {
@@ -297,6 +301,7 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
                     Prefix: prefix,
                     Postfix: postfix,
                     Transpiler: transpiler,
+                    Finalizer: finalizer,
                     ParameterTypeNames: attr.ParameterTypeNames,
                     Description: attr.Description);
 

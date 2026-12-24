@@ -42,7 +42,8 @@ public sealed class SafePatchCoordinatorTests
             MethodBase target,
             MethodInfo? prefix,
             MethodInfo? postfix,
-            MethodInfo? transpiler)
+            MethodInfo? transpiler,
+            MethodInfo? finalizer = null)
         {
             if (ThrowOnApply is not null)
             {
@@ -318,5 +319,56 @@ public sealed class ParsersAndHelpersTests
         Assert.True(OpenRhVersion.IsSatisfied("0.1.0", new Version(0, 1, 0)));
         Assert.True(OpenRhVersion.IsSatisfied("v0.1.0-beta.1", new Version(0, 2, 0)));
         Assert.False(OpenRhVersion.IsSatisfied("0.2.0", new Version(0, 1, 0)));
+    }
+
+    [Fact]
+    public void FaultGuard_TripsAfterThreshold_AndStopsRunning()
+    {
+        string? trippedMsg = null;
+        var guard = new OpenRH.API.Diagnostics.RhFaultGuard("audio", maxConsecutiveErrors: 2, msg => trippedMsg = msg);
+        var ran = 0;
+
+        Assert.False(guard.Run(() => { ran++; throw new InvalidOperationException("err 1"); }));
+        Assert.False(guard.IsTripped);
+        Assert.False(guard.Run(() => { ran++; throw new InvalidOperationException("err 2"); }));
+        Assert.True(guard.IsTripped);
+        Assert.Contains("audio", trippedMsg);
+
+        // Once tripped, action is skipped cleanly.
+        Assert.False(guard.Run(() => ran++));
+        Assert.Equal(2, ran);
+    }
+
+    [Fact]
+    public void WavPcmParser_Decodes16BitStereoWav()
+    {
+        using var ms = new MemoryStream();
+        using (var bw = new BinaryWriter(ms, System.Text.Encoding.ASCII, leaveOpen: true))
+        {
+            bw.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+            bw.Write(36 + 8);
+            bw.Write(System.Text.Encoding.ASCII.GetBytes("WAVE"));
+            bw.Write(System.Text.Encoding.ASCII.GetBytes("fmt "));
+            bw.Write(16);
+            bw.Write((ushort)1); // PCM
+            bw.Write((ushort)2); // stereo
+            bw.Write(48000);
+            bw.Write(48000 * 4);
+            bw.Write((ushort)4);
+            bw.Write((ushort)16);
+            bw.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+            bw.Write(8);
+            bw.Write((short)16384);
+            bw.Write((short)-16384);
+            bw.Write((short)0);
+            bw.Write((short)32767);
+        }
+
+        var pcm = WavPcmParser.Parse(ms.ToArray());
+        Assert.Equal(2, pcm.Channels);
+        Assert.Equal(48000, pcm.SampleRate);
+        Assert.Equal(2, pcm.SampleFrames);
+        Assert.InRange(pcm.Samples[0], 0.49f, 0.51f);
+        Assert.InRange(pcm.Samples[1], -0.51f, -0.49f);
     }
 }

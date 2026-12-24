@@ -1,0 +1,57 @@
+namespace OpenRH.API.Diagnostics;
+
+/// <summary>
+/// Runtime circuit breaker for tight per-frame / per-tick hooks (inspired by Ztmy Loader's
+/// per-subsystem self-disabling fault isolation). Trips after consecutive failures so one
+/// misbehaving feature disables itself cleanly without spamming logs or harming other mods.
+/// </summary>
+public sealed class RhFaultGuard
+{
+    private readonly string _featureName;
+    private readonly int _maxConsecutiveErrors;
+    private readonly Action<string>? _onTrip;
+    private int _consecutiveErrors;
+    private bool _tripped;
+
+    public RhFaultGuard(string featureName, int maxConsecutiveErrors = 5, Action<string>? onTrip = null)
+    {
+        _featureName = featureName;
+        _maxConsecutiveErrors = Math.Max(1, maxConsecutiveErrors);
+        _onTrip = onTrip;
+    }
+
+    public bool IsTripped => _tripped;
+    public int ConsecutiveErrors => _consecutiveErrors;
+
+    public bool Run(Action action)
+    {
+        if (_tripped)
+        {
+            return false;
+        }
+
+        try
+        {
+            action();
+            _consecutiveErrors = 0;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _consecutiveErrors++;
+            if (_consecutiveErrors >= _maxConsecutiveErrors)
+            {
+                _tripped = true;
+                _onTrip?.Invoke(
+                    $"[FaultGuard] Feature '{_featureName}' tripped after {_consecutiveErrors} consecutive errors and disabled itself: {ex.GetType().Name}: {ex.Message}");
+            }
+            return false;
+        }
+    }
+
+    public void Reset()
+    {
+        _consecutiveErrors = 0;
+        _tripped = false;
+    }
+}
