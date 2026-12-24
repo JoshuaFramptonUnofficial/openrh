@@ -43,7 +43,19 @@ internal static class HornRoutePatch
 
 - Place pure `OpenRhModule` DLLs in `Mods/OpenRH/`.
 - Place mod-local AssetBundles or audio files under `Mods/OpenRH/Assets/<moduleId>/`.
-- Existing MelonLoader mods continue to live in `Mods/` and load normally alongside OpenRH.
+- Legacy code mods continue to live in `Mods/` and load normally alongside OpenRH.
+
+## Vanilla Toggle
+
+To run the game 100% vanilla (for testing or external inspection) without uninstalling OpenRH, close the game and run:
+
+```powershell
+powershell -File OpenRH/openrh-toggle.ps1 off
+powershell -File OpenRH/openrh-toggle.ps1 on
+powershell -File OpenRH/openrh-toggle.ps1 status
+```
+
+This reversibly renames `winhttp.dll` <-> `winhttp.dll.disabled` and deletes nothing.
 
 ## Kill-Switches and Diagnostics
 

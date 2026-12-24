@@ -243,9 +243,10 @@ def assemble_overlay_tree(
     shutil.copy2(api_dll, userlibs_dir / "OpenRH.API.dll")
     shutil.copy2(core_dll, plugins_dir / "OpenRH.Core.dll")
 
-    # Copy documentation and machine-readable OpenRH overlay metadata
+    # Copy documentation, toggle helper, and machine-readable OpenRH overlay metadata
     shutil.copy2(REPO_ROOT / "LICENSE", openrh_dir / "LICENSE")
     shutil.copy2(REPO_ROOT / "THIRD-PARTY-NOTICES.md", openrh_dir / "THIRD-PARTY-NOTICES.md")
+    shutil.copy2(REPO_ROOT / "packaging" / "openrh-toggle.ps1", openrh_dir / "openrh-toggle.ps1")
     manifest = {
         "schemaVersion": 1,
         "id": "openrh",
@@ -254,7 +255,8 @@ def assemble_overlay_tree(
         "unityVersion": lock["unityVersion"],
         "il2cppMetadataVersion": lock["il2cppMetadataVersion"],
         "proxyDll": "winhttp.dll",
-        "melonLoaderVersion": lock["assets"]["melonloader"]["version"],
+        "disabledProxyDll": "winhttp.dll.disabled",
+        "runtimeVersion": lock["assets"]["melonloader"]["version"],
         "cpp2ilCommit": lock["assets"]["cpp2il"]["commit"],
         "dotnetPortableVersion": lock["assets"]["dotnetPortable"]["version"],
     }
@@ -309,14 +311,74 @@ def stage_into_game_dir(stage_dir: Path, game_dir: Path) -> None:
     print(f"Staged {copied} OpenRH files into {game_dir}")
 
 
+def toggle_proxy(game_dir: Path, action: str) -> int:
+    if not (game_dir / "War of the Worlds.exe").is_file():
+        raise RuntimeError(f"Not a valid Red Horizon game folder: {game_dir}")
+
+    active = game_dir / "winhttp.dll"
+    disabled = game_dir / "winhttp.dll.disabled"
+    has_active = active.is_file()
+    has_disabled = disabled.is_file()
+    running = is_game_running()
+
+    if has_active and has_disabled:
+        state = "CONFLICT"
+    elif has_active:
+        state = "ENABLED"
+    elif has_disabled:
+        state = "DISABLED"
+    else:
+        state = "NOT_INSTALLED"
+
+    if action == "status":
+        print(f"OpenRH status: {state}")
+        print(f"Game folder:   {game_dir}")
+        print(f"Game running:  {'YES' if running else 'no'}")
+        return 1 if state == "CONFLICT" else 0
+
+    if running:
+        raise RuntimeError("War of the Worlds.exe is currently running! Close the game before toggling OpenRH.")
+    if state == "CONFLICT":
+        raise RuntimeError("Both winhttp.dll and winhttp.dll.disabled exist! Resolve manually before toggling.")
+    if state == "NOT_INSTALLED":
+        raise RuntimeError(f"OpenRH is not installed in {game_dir}.")
+
+    if action == "off":
+        if state == "DISABLED":
+            print("OpenRH is already DISABLED (100% vanilla launch).")
+            return 0
+        active.rename(disabled)
+        print("OpenRH DISABLED: renamed winhttp.dll -> winhttp.dll.disabled (100% vanilla launch).")
+        return 0
+
+    if action == "on":
+        if state == "ENABLED":
+            print("OpenRH is already ENABLED.")
+            return 0
+        disabled.rename(active)
+        print("OpenRH ENABLED: renamed winhttp.dll.disabled -> winhttp.dll.")
+        return 0
+
+    raise ValueError(f"Unsupported toggle action: {action}")
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build and package OpenRH Overlay for Redline.")
+    parser = argparse.ArgumentParser(description="Build, package, and toggle OpenRH Overlay for Redline.")
     parser.add_argument("--cache-dir", help="Upstream cache directory (or set OPENRH_CACHE_DIR).")
     parser.add_argument("--fetch-only", action="store_true", help="Only fetch/verify upstream assets.")
     parser.add_argument("--build", action="store_true", help="Build OpenRH and pack Redline Overlay ZIP.")
     parser.add_argument("--stage", help="Copy built overlay into the specified game folder (game must be closed).")
+    parser.add_argument("--toggle", choices=["on", "off", "status"], help="Toggle OpenRH proxy (winhttp.dll <-> winhttp.dll.disabled).")
+    parser.add_argument(
+        "--game-dir",
+        default=r"C:\Program Files (x86)\Steam\steamapps\common\The War of the Worlds Red Horizon",
+        help="Game folder used with --toggle.",
+    )
     parser.add_argument("--configuration", default="Release", choices=["Debug", "Release"])
     args = parser.parse_args()
+
+    if args.toggle:
+        return toggle_proxy(Path(args.game_dir), args.toggle)
 
     lock = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
     cache_dir = resolve_cache_dir(args.cache_dir)

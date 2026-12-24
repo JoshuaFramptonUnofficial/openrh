@@ -56,8 +56,20 @@ public sealed class OpenRhCorePlugin : MelonPlugin
     private string _openRhRoot = string.Empty;
     private string _startedAtUtc = string.Empty;
 
+    public override void OnPreInitialization()
+    {
+        OpenRhBranding.ShowOpenRhBanner(OpenRhVersion.CurrentString);
+        OpenRhBranding.EnsureLoaderBrandingConfig(MelonEnvironment.UserDataDirectory);
+    }
+
+    public override void OnApplicationEarlyStart()
+    {
+        OpenRhBranding.ApplyConsoleTitle();
+    }
+
     public override void OnPreModsLoaded()
     {
+        OpenRhBranding.ApplyConsoleTitle();
         _startedAtUtc = DateTime.UtcNow.ToString("O");
         _logger = new MelonRhLogger("OpenRH");
 
@@ -114,6 +126,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
     public override void OnApplicationStarted()
     {
+        OpenRhBranding.ApplyConsoleTitle();
         var openRhModsDir = Path.Combine(MelonEnvironment.ModsDirectory, "OpenRH");
 
         WireCoreLifecycleHooks();
