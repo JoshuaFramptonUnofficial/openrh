@@ -8,6 +8,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>
+    <!-- Keep the builder's local folder out of shipped DLLs and PDBs. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <!-- Allow overriding the upstream cache directory so exFAT/CI builds stay fast. -->

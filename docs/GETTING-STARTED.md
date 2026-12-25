@@ -50,12 +50,12 @@ internal static class HornRoutePatch
 To run the game 100% vanilla (for testing or external inspection) without uninstalling OpenRH, close the game and run:
 
 ```powershell
-powershell -File OpenRH/openrh-toggle.ps1 off
-powershell -File OpenRH/openrh-toggle.ps1 on
-powershell -File OpenRH/openrh-toggle.ps1 status
+powershell -ExecutionPolicy Bypass -File OpenRH/openrh-toggle.ps1 off
+powershell -ExecutionPolicy Bypass -File OpenRH/openrh-toggle.ps1 on
+powershell -ExecutionPolicy Bypass -File OpenRH/openrh-toggle.ps1 status
 ```
 
-This reversibly renames `winhttp.dll` <-> `winhttp.dll.disabled` and deletes nothing.
+This reversibly renames `winhttp.dll` <-> `winhttp.dll.disabled` and deletes nothing. If another MelonLoader install is present (for example through `version.dll`), the script says so: the game is not vanilla until that is removed too.
 
 ## Kill-Switches and Diagnostics
 

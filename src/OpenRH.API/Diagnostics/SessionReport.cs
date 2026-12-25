@@ -16,7 +16,11 @@ public sealed record ModuleSummary(
     string Version,
     string Author,
     string Status,
-    string? Note = null);
+    string? Note = null)
+{
+    /// <summary>SHA-256 of the module's DLL (lower-case hex), or null when the file is unknown.</summary>
+    public string? DllSha256 { get; init; }
+}
 
 public sealed record SafePatchSummary(
     string Id,
@@ -53,4 +57,8 @@ public sealed record OpenRhSessionReport(
     IReadOnlyList<string> ActiveDataModIds,
     IReadOnlyList<ModuleSummary> OpenRhModules,
     IReadOnlyList<string> LegacyMelonMods,
-    IReadOnlyList<SafePatchSummary> Patches);
+    IReadOnlyList<SafePatchSummary> Patches)
+{
+    /// <summary>SHA-256 of OpenRH.Core.dll (lower-case hex), or null when the file is unknown.</summary>
+    public string? CoreDllSha256 { get; init; }
+}

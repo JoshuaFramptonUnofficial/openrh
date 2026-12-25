@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
     <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
@@ -13,5 +14,15 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OpenRH.API\OpenRH.API.csproj" />
+    <ProjectReference Include="..\..\src\OpenRH.Core\OpenRH.Core.csproj" />
+  </ItemGroup>
+
+  <!-- The pinned HarmonyX, so the patch engine is tested against what ships. -->
+  <ItemGroup>
+    <Reference Include="$(MelonLoaderNet6Dir)/0Harmony.dll" />
+    <Reference Include="$(MelonLoaderNet6Dir)/Mono.Cecil*.dll" />
+    <Reference Include="$(MelonLoaderNet6Dir)/MonoMod*.dll" />
+    <Reference Include="$(MelonLoaderNet6Dir)/MelonLoader.dll" />
+    <Reference Include="$(MelonLoaderNet6Dir)/Tomlet.dll" />
   </ItemGroup>
 </Project>

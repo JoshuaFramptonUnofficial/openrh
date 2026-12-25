@@ -25,10 +25,14 @@ dotnet test OpenRH.sln -c Release
 python packaging/build_overlay.py --build
 
 # 4. Toggle OpenRH on/off for vanilla launches (game must be closed)
-powershell -File packaging/openrh-toggle.ps1 status
-powershell -File packaging/openrh-toggle.ps1 off
-powershell -File packaging/openrh-toggle.ps1 on
+powershell -ExecutionPolicy Bypass -File packaging/openrh-toggle.ps1 status
+powershell -ExecutionPolicy Bypass -File packaging/openrh-toggle.ps1 off
+powershell -ExecutionPolicy Bypass -File packaging/openrh-toggle.ps1 on
 ```
+
+The toggle only renames OpenRH's own `winhttp.dll`. It warns when another MelonLoader proxy (such as `version.dll`) is present, because the game is then not vanilla even with OpenRH off, and refuses `on` in that case.
+
+`OpenRH/openrh-manifest.json` lists `loaderRewrittenFiles`: shipped files the loader changes at run time. A launcher should not treat those changes as player edits.
 
 ## Offline Patch Preflight
 
@@ -39,6 +43,18 @@ dotnet run --project tools/OpenRH.Preflight -c Release -- "<GameDir>/MelonLoader
 ```
 
 The exit code is 0 when everything resolves, 1 on any failure (including a DLL with no patches) and 2 on bad arguments. Other dependencies are taken from the `net6` folder next to the interop folder; add more with `--lib <dir>`. It does not check tested builds, config kill-switches or transpilers, and passing is not a substitute for an in-game test.
+
+## After a Game Update
+
+Once Steam has finished updating, run the check below. It only reads the game folder.
+
+```bash
+python packaging/check_game_update.py --game-dir "<GameDir>" [<module.dll>...]
+```
+
+It reports the installed Steam build and whether it is in `checkedGameBuilds`, whether the Unity and IL2CPP metadata versions still match the pins, whether the generated interop assemblies belong to the installed `GameAssembly.dll`, and the last session's module and patch results for this build. The session report records the SHA-256 of each DLL it used, so a failure only counts against the DLLs that are installed now. It then runs the preflight above on the installed `OpenRH.Core.dll` and the given modules (default: every DLL in `Mods/OpenRH`).
+
+The last line is the verdict. Exit code 0 means every patch resolves and an in-game test is still needed, 1 means something needs fixing, 2 means the check could not be completed or a DLL has no `[RhSafePatch]` classes to check, and 3 means the game has to be started once first so the loader can regenerate its assemblies.
 
 ## Licence
 

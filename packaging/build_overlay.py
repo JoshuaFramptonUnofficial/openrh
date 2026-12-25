@@ -22,6 +22,18 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LOCK_PATH = REPO_ROOT / "packaging" / "upstream.lock.json"
 
+# Shipped files the loader rewrites at run time: a changed copy is not a player's edit.
+# Config.cfg must ship: without its version entries the generator downloads Cpp2IL and the Unity
+# dependencies again. At run time it gains GameAssemblyHash and OldFiles; overwriting it costs one
+# interop regeneration on the next launch.
+LOADER_REWRITTEN_FILES = ["MelonLoader/Dependencies/Il2CppAssemblyGenerator/Config.cfg"]
+
+# Keep in step with $OtherProxyNames in openrh-toggle.ps1, which says where the list comes from.
+OTHER_PROXY_NAMES = [
+    "version.dll", "winmm.dll", "msacm32.dll", "dinput.dll", "dinput8.dll", "dsound.dll", "ddraw.dll",
+    "d3d8.dll", "d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "psapi.dll",
+]
+
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
@@ -113,12 +125,18 @@ def ensure_cpp2il_exe(downloads_dir: Path, spec: dict) -> Path:
     return exe_path
 
 
-def extract_clean(zip_path: Path, dest_dir: Path) -> None:
+def extract_pinned(zip_path: Path, dest_dir: Path, sha256: str) -> None:
+    """Extract unless dest_dir already came from this exact archive, so a new pin is never ignored."""
+    stamp = dest_dir.with_name(dest_dir.name + ".sha256")
+    if dest_dir.is_dir() and stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == sha256:
+        return
+    stamp.unlink(missing_ok=True)
     if dest_dir.exists():
         shutil.rmtree(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path, "r") as zf:
         zf.extractall(dest_dir)
+    stamp.write_text(sha256 + "\n", encoding="utf-8", newline="\n")
 
 
 def fetch_and_extract_upstream(lock: dict, cache_dir: Path) -> dict[str, Path]:
@@ -153,12 +171,9 @@ def fetch_and_extract_upstream(lock: dict, cache_dir: Path) -> dict[str, Path]:
     dn_dir = upstream / "dotnet"
     c2_dir = upstream / "cpp2il"
 
-    if not (ml_dir / "MelonLoader" / "net6" / "MelonLoader.dll").is_file():
-        extract_clean(ml_zip, ml_dir)
-    if not any(ud_dir.glob("*.dll")):
-        extract_clean(ud_zip, ud_dir)
-    if not (dn_dir / "dotnet.exe").is_file():
-        extract_clean(dn_zip, dn_dir)
+    extract_pinned(ml_zip, ml_dir, assets["melonloader"]["sha256"])
+    extract_pinned(ud_zip, ud_dir, assets["unityDependencies"]["sha256"])
+    extract_pinned(dn_zip, dn_dir, assets["dotnetPortable"]["sha256"])
     c2_dir.mkdir(parents=True, exist_ok=True)
     c2_target = c2_dir / "Cpp2IL.exe"
     if not c2_target.is_file() or sha256_file(c2_target) != assets["cpp2il"]["exeSha256"]:
@@ -246,6 +261,7 @@ def assemble_overlay_tree(
     # Copy documentation, toggle helper, and machine-readable OpenRH overlay metadata
     shutil.copy2(REPO_ROOT / "LICENSE", openrh_dir / "LICENSE")
     shutil.copy2(REPO_ROOT / "THIRD-PARTY-NOTICES.md", openrh_dir / "THIRD-PARTY-NOTICES.md")
+    shutil.copytree(REPO_ROOT / "licenses", openrh_dir / "licenses")
     shutil.copy2(REPO_ROOT / "packaging" / "openrh-toggle.ps1", openrh_dir / "openrh-toggle.ps1")
     manifest = {
         "schemaVersion": 1,
@@ -259,6 +275,7 @@ def assemble_overlay_tree(
         "runtimeVersion": lock["assets"]["melonloader"]["version"],
         "cpp2ilCommit": lock["assets"]["cpp2il"]["commit"],
         "dotnetPortableVersion": lock["assets"]["dotnetPortable"]["version"],
+        "loaderRewrittenFiles": LOADER_REWRITTEN_FILES,
     }
     (openrh_dir / "openrh-manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
@@ -291,16 +308,46 @@ def is_game_running() -> bool:
     return "War of the Worlds.exe" in proc.stdout
 
 
+def is_melonloader_proxy(path: Path) -> bool:
+    data = path.read_bytes()
+    return b"MelonLoader" in data or "MelonLoader".encode("utf-16-le") in data
+
+
+def report_other_loaders(game_dir: Path) -> list[str]:
+    """Print other proxy DLLs in the game folder and return those that load MelonLoader."""
+    present = [name for name in OTHER_PROXY_NAMES if (game_dir / name).is_file()]
+    loaders = [name for name in present if is_melonloader_proxy(game_dir / name)]
+    if loaders:
+        print(
+            f"WARNING: {', '.join(loaders)} also loads MelonLoader and was not installed by OpenRH. "
+            "The game will NOT launch vanilla while it is there, and OpenRH may still load through it."
+        )
+    unknown = [name for name in present if name not in loaders]
+    if unknown:
+        print(f"WARNING: {', '.join(unknown)} is not MelonLoader, but may belong to another mod tool.")
+    return loaders
+
+
 def stage_into_game_dir(stage_dir: Path, game_dir: Path) -> None:
     if not (game_dir / "War of the Worlds.exe").is_file():
         raise RuntimeError(f"Not a valid Red Horizon game folder: {game_dir}")
     if is_game_running():
         raise RuntimeError("War of the Worlds.exe is currently running! Close the game before staging.")
+    if report_other_loaders(game_dir):
+        raise RuntimeError("Staging would mix two MelonLoader installs. Remove the other loader first; nothing was copied.")
+
+    active = game_dir / "winhttp.dll"
+    disabled = game_dir / "winhttp.dll.disabled"
+    for proxy in (active, disabled):
+        if proxy.is_file() and not is_melonloader_proxy(proxy):
+            raise RuntimeError(f"{proxy.name} belongs to another tool. Refusing to overwrite it.")
+    # Update a toggled-off install in place: adding winhttp.dll would enable it and block the toggle.
+    keep_disabled = disabled.is_file() and not active.is_file()
 
     copied = 0
     for src in sorted(stage_dir.rglob("*")):
         rel = src.relative_to(stage_dir)
-        dst = game_dir / rel
+        dst = disabled if keep_disabled and rel == Path("winhttp.dll") else game_dir / rel
         if src.is_dir():
             dst.mkdir(parents=True, exist_ok=True)
         else:
@@ -308,7 +355,7 @@ def stage_into_game_dir(stage_dir: Path, game_dir: Path) -> None:
             shutil.copy2(src, dst)
             copied += 1
 
-    print(f"Staged {copied} OpenRH files into {game_dir}")
+    print(f"Staged {copied} OpenRH files into {game_dir}" + (" (still toggled off)" if keep_disabled else ""))
 
 
 def toggle_proxy(game_dir: Path, action: str) -> int:
@@ -321,8 +368,16 @@ def toggle_proxy(game_dir: Path, action: str) -> int:
     has_disabled = disabled.is_file()
     running = is_game_running()
 
+    foreign = None
+    if has_active and not is_melonloader_proxy(active):
+        foreign = active.name
+    elif has_disabled and not has_active and not is_melonloader_proxy(disabled):
+        foreign = disabled.name
+
     if has_active and has_disabled:
         state = "CONFLICT"
+    elif foreign:
+        state = "NOT_INSTALLED"
     elif has_active:
         state = "ENABLED"
     elif has_disabled:
@@ -334,27 +389,36 @@ def toggle_proxy(game_dir: Path, action: str) -> int:
         print(f"OpenRH status: {state}")
         print(f"Game folder:   {game_dir}")
         print(f"Game running:  {'YES' if running else 'no'}")
+        if foreign:
+            print(f"Proxy file:    {foreign} is not OpenRH's and will not be touched")
+        report_other_loaders(game_dir)
         return 1 if state == "CONFLICT" else 0
 
     if running:
         raise RuntimeError("War of the Worlds.exe is currently running! Close the game before toggling OpenRH.")
     if state == "CONFLICT":
         raise RuntimeError("Both winhttp.dll and winhttp.dll.disabled exist! Resolve manually before toggling.")
+    if foreign:
+        raise RuntimeError(f"{foreign} in {game_dir} is not OpenRH's loader. Refusing to touch it.")
     if state == "NOT_INSTALLED":
         raise RuntimeError(f"OpenRH is not installed in {game_dir}.")
 
     if action == "off":
         if state == "DISABLED":
-            print("OpenRH is already DISABLED (100% vanilla launch).")
-            return 0
-        active.rename(disabled)
-        print("OpenRH DISABLED: renamed winhttp.dll -> winhttp.dll.disabled (100% vanilla launch).")
+            print("OpenRH is already DISABLED.")
+        else:
+            active.rename(disabled)
+            print("OpenRH DISABLED: renamed winhttp.dll -> winhttp.dll.disabled.")
+        report_other_loaders(game_dir)
         return 0
 
     if action == "on":
         if state == "ENABLED":
             print("OpenRH is already ENABLED.")
+            report_other_loaders(game_dir)
             return 0
+        if report_other_loaders(game_dir):
+            raise RuntimeError("Enabling OpenRH would load MelonLoader twice. Remove the other loader first.")
         disabled.rename(active)
         print("OpenRH ENABLED: renamed winhttp.dll.disabled -> winhttp.dll.")
         return 0

@@ -104,6 +104,7 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
     private readonly Action<string, bool>? _log;
     private readonly List<SafePatchResult> _results = new();
     private readonly Dictionary<string, SafePatchResult> _resultsById = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(Type Holder, string Id, string TargetType, string TargetMethod, string Parameters), SafePatchResult> _appliedHolders = new();
 
     public SafePatchCoordinator(
         ISafePatchEngine engine,
@@ -202,10 +203,30 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
                 Reason: $"Target type '{descriptor.TargetTypeName}' was not found in loaded assemblies."));
         }
 
-        var (resolvedMethod, resolveState, resolveError) = ResolveMethod(
-            targetType,
-            descriptor.TargetMethodName,
-            descriptor.ParameterTypeNames);
+        MethodBase? resolvedMethod;
+        PatchState resolveState;
+        string? resolveError;
+        string resolvedDisplay;
+        try
+        {
+            (resolvedMethod, resolveState, resolveError) = ResolveMethod(
+                targetType,
+                descriptor.TargetMethodName,
+                descriptor.ParameterTypeNames);
+            resolvedDisplay = resolvedMethod is null ? string.Empty : FormatMethodSignature(resolvedMethod);
+        }
+        catch (Exception ex)
+        {
+            // Reading members throws when a signature mentions a type the game no longer has.
+            return Record(new SafePatchResult(
+                descriptor.Id,
+                descriptor.ModuleId,
+                PatchState.DisabledError,
+                descriptor.TargetTypeName,
+                descriptor.TargetMethodName,
+                descriptor.TestedBuilds,
+                Reason: $"Error resolving method '{descriptor.TargetMethodName}': {DescribeException(ex)}"));
+        }
 
         if (resolvedMethod is null)
         {
@@ -218,8 +239,6 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
                 descriptor.TestedBuilds,
                 Reason: resolveError));
         }
-
-        var resolvedDisplay = FormatMethodSignature(resolvedMethod);
 
         string? mismatch = null;
         try
@@ -301,42 +320,79 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
         catch (ReflectionTypeLoadException ex)
         {
             types = ex.Types.Where(t => t is not null).Cast<Type>().ToArray();
+            _log?.Invoke(
+                $"[SafePatch] {moduleId}: {ex.Types.Length - types.Length} type(s) could not be loaded, so any patches in them are missing: {ex.LoaderExceptions.FirstOrDefault()?.Message}",
+                true);
         }
 
         foreach (var holderType in types)
         {
-            var attrs = holderType.GetCustomAttributes<RhSafePatchAttribute>(inherit: false).ToArray();
-            if (attrs.Length == 0)
+            try
             {
-                continue;
+                RegisterHolder(moduleId, holderType, added);
             }
-
-            const BindingFlags patchFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
-            var prefix = holderType.GetMethod("Prefix", patchFlags);
-            var postfix = holderType.GetMethod("Postfix", patchFlags);
-            var transpiler = holderType.GetMethod("Transpiler", patchFlags);
-            var finalizer = holderType.GetMethod("Finalizer", patchFlags);
-
-            foreach (var attr in attrs)
+            catch (Exception ex)
             {
-                var descriptor = new SafePatchDescriptor(
-                    Id: attr.Id,
-                    ModuleId: moduleId,
-                    TargetTypeName: attr.TargetTypeName,
-                    TargetMethodName: attr.TargetMethodName,
-                    TestedBuilds: attr.TestedBuilds,
-                    Prefix: prefix,
-                    Postfix: postfix,
-                    Transpiler: transpiler,
-                    Finalizer: finalizer,
-                    ParameterTypeNames: attr.ParameterTypeNames,
-                    Description: attr.Description);
-
-                added.Add(Apply(descriptor));
+                // One unreadable patch class must not stop the rest of the module's patches.
+                added.Add(Record(new SafePatchResult(
+                    holderType.FullName ?? holderType.Name,
+                    moduleId,
+                    PatchState.DisabledError,
+                    string.Empty,
+                    string.Empty,
+                    Array.Empty<long>(),
+                    Reason: $"Could not read patch class: {DescribeException(ex)}")));
             }
         }
 
         return added;
+    }
+
+    private void RegisterHolder(string moduleId, Type holderType, List<SafePatchResult> added)
+    {
+        var attrs = holderType.GetCustomAttributes<RhSafePatchAttribute>(inherit: false).ToArray();
+        if (attrs.Length == 0)
+        {
+            return;
+        }
+
+        const BindingFlags patchFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+        var prefix = holderType.GetMethod("Prefix", patchFlags);
+        var postfix = holderType.GetMethod("Postfix", patchFlags);
+        var transpiler = holderType.GetMethod("Transpiler", patchFlags);
+        var finalizer = holderType.GetMethod("Finalizer", patchFlags);
+
+        foreach (var attr in attrs)
+        {
+            // An assembly with several modules is registered once per module; Harmony would run its
+            // patches once per registration.
+            var key = (holderType, attr.Id, attr.TargetTypeName, attr.TargetMethodName,
+                string.Join(",", attr.ParameterTypeNames ?? Array.Empty<string>()));
+            if (_appliedHolders.TryGetValue(key, out var existing))
+            {
+                added.Add(existing);
+                continue;
+            }
+
+            var result = Apply(new SafePatchDescriptor(
+                Id: attr.Id,
+                ModuleId: moduleId,
+                TargetTypeName: attr.TargetTypeName,
+                TargetMethodName: attr.TargetMethodName,
+                TestedBuilds: attr.TestedBuilds,
+                Prefix: prefix,
+                Postfix: postfix,
+                Transpiler: transpiler,
+                Finalizer: finalizer,
+                ParameterTypeNames: attr.ParameterTypeNames,
+                Description: attr.Description));
+            added.Add(result);
+
+            if (result.State is PatchState.Applied or PatchState.AppliedUncheckedBuild)
+            {
+                _appliedHolders[key] = result;
+            }
+        }
     }
 
     public static (MethodBase? Method, PatchState ErrorState, string? Error) ResolveMethod(

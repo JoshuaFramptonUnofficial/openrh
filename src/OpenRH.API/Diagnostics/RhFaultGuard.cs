@@ -42,8 +42,15 @@ public sealed class RhFaultGuard
             if (_consecutiveErrors >= _maxConsecutiveErrors)
             {
                 _tripped = true;
-                _onTrip?.Invoke(
-                    $"[FaultGuard] Feature '{_featureName}' tripped after {_consecutiveErrors} consecutive errors and disabled itself: {ex.GetType().Name}: {ex.Message}");
+                try
+                {
+                    _onTrip?.Invoke(
+                        $"[FaultGuard] Feature '{_featureName}' tripped after {_consecutiveErrors} consecutive errors and disabled itself: {ex.GetType().Name}: {ex.Message}");
+                }
+                catch
+                {
+                    // A failing callback must not escape into the game method being guarded.
+                }
             }
             return false;
         }

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MelonLoader;
@@ -42,7 +43,7 @@ internal sealed class OpenRhModuleLoader
                 }
                 catch (Exception ex)
                 {
-                    _logger.Error($"Failed to load OpenRH module assembly '{Path.GetFileName(dllPath)}': {ex.Message}");
+                    RecordAssemblyError(Path.GetFileNameWithoutExtension(dllPath), $"Could not load '{Path.GetFileName(dllPath)}': {ex.Message}", dllPath);
                 }
             }
         }
@@ -102,7 +103,35 @@ internal sealed class OpenRhModuleLoader
         }
     }
 
-    private void ScanAssembly(Assembly asm)
+    // One unreadable assembly must not stop the modules after it.
+    internal void ScanAssembly(Assembly asm)
+    {
+        try
+        {
+            ScanAssemblyTypes(asm);
+        }
+        catch (Exception ex)
+        {
+            if (UsesOpenRh(asm))
+            {
+                RecordAssemblyError(asm.GetName().Name ?? "unknown", $"Could not scan for modules: {ex.Message}", asm.Location);
+            }
+        }
+    }
+
+    private static bool UsesOpenRh(Assembly asm) =>
+        asm.GetReferencedAssemblies().Any(a => a.Name == typeof(OpenRhModule).Assembly.GetName().Name);
+
+    private void RecordAssemblyError(string name, string note, string dllPath)
+    {
+        _logger.Error(note);
+        _records.Add(new LoadedModuleRecord(
+            new OpenRhModuleAttribute(name, name, string.Empty, string.Empty),
+            null,
+            new ModuleSummary(name, name, string.Empty, string.Empty, "Error", note) { DllSha256 = DiagnosticsTools.TryHashFile(dllPath) }));
+    }
+
+    private void ScanAssemblyTypes(Assembly asm)
     {
         var asmReq = asm.GetCustomAttribute<RequiresOpenRhAttribute>();
         Type[] types;
@@ -113,8 +142,18 @@ internal sealed class OpenRhModuleLoader
         catch (ReflectionTypeLoadException ex)
         {
             types = ex.Types.Where(t => t is not null).Cast<Type>().ToArray();
+
+            // Usual cause: a game update removed something the module uses. Without this it just vanishes.
+            if (UsesOpenRh(asm))
+            {
+                RecordAssemblyError(
+                    asm.GetName().Name ?? "unknown",
+                    $"{ex.Types.Length - types.Length} type(s) could not be loaded: {ex.LoaderExceptions.FirstOrDefault()?.Message}",
+                    asm.Location);
+            }
         }
 
+        string? dllSha256 = null;
         foreach (var type in types)
         {
             if (type.IsAbstract || !typeof(OpenRhModule).IsAssignableFrom(type))
@@ -129,6 +168,8 @@ internal sealed class OpenRhModuleLoader
                 continue;
             }
 
+            dllSha256 ??= DiagnosticsTools.TryHashFile(asm.Location);
+
             var minVer = type.GetCustomAttribute<RequiresOpenRhAttribute>()?.MinimumVersion ?? asmReq?.MinimumVersion;
             if (!OpenRhVersion.IsSatisfied(minVer, _context.ApiVersion))
             {
@@ -137,7 +178,7 @@ internal sealed class OpenRhModuleLoader
                 _records.Add(new LoadedModuleRecord(
                     meta,
                     null,
-                    new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, "IncompatibleVersion", note)));
+                    new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, "IncompatibleVersion", note) { DllSha256 = dllSha256 }));
                 continue;
             }
 
@@ -148,7 +189,7 @@ internal sealed class OpenRhModuleLoader
                 _records.Add(new LoadedModuleRecord(
                     meta,
                     null,
-                    new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, "Dormant", note)));
+                    new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, "Dormant", note) { DllSha256 = dllSha256 }));
                 continue;
             }
 
@@ -167,7 +208,7 @@ internal sealed class OpenRhModuleLoader
                 _records.Add(new LoadedModuleRecord(
                     meta,
                     instance,
-                    new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, "Active")));
+                    new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, "Active") { DllSha256 = dllSha256 }));
             }
             catch (Exception ex)
             {
@@ -175,7 +216,7 @@ internal sealed class OpenRhModuleLoader
                 _records.Add(new LoadedModuleRecord(
                     meta,
                     null,
-                    new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, "Error", ex.Message)));
+                    new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, "Error", ex.Message) { DllSha256 = dllSha256 }));
             }
         }
     }
@@ -189,6 +230,20 @@ internal static class DiagnosticsTools
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
+    public static string? TryHashFile(string? path)
+    {
+        try
+        {
+            return string.IsNullOrEmpty(path)
+                ? null
+                : Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static void WriteSessionReport(string openRhRoot, OpenRhSessionReport report, IRhLogger logger)
     {
         try
@@ -196,7 +251,11 @@ internal static class DiagnosticsTools
             Directory.CreateDirectory(openRhRoot);
             var outPath = Path.Combine(openRhRoot, "last-session.json");
             var json = JsonSerializer.Serialize(report, JsonOptions);
-            File.WriteAllText(outPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            // Replace in one step so a crash while writing cannot leave a truncated report.
+            var tempPath = outPath + ".tmp";
+            File.WriteAllText(tempPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.Move(tempPath, outPath, overwrite: true);
         }
         catch (Exception ex)
         {

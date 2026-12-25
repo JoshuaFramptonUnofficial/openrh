@@ -107,14 +107,14 @@ public static class PatchSignatureValidator
         }
 
         var originalType = originals[index].ParameterType;
-        return Compatible(Element(type), Element(originalType))
+        return Compatible(Element(type), Element(originalType), byValue: !type.IsByRef && !originalType.IsByRef)
             ? null
             : $"has type {Element(type).Name}, but the target's parameter is {Element(originalType).Name}.";
     }
 
     private static Type Element(Type type) => type.IsByRef ? type.GetElementType()! : type;
 
-    private static bool Compatible(Type patch, Type original)
+    private static bool Compatible(Type patch, Type original, bool byValue)
     {
         // Downcasts and interfaces may be fine at runtime, so only unrelated types are rejected.
         return patch.IsAssignableFrom(original)
@@ -123,8 +123,14 @@ public static class PatchSignatureValidator
             || original.IsInterface
             || patch.ContainsGenericParameters
             || original.ContainsGenericParameters
-            || (IsIntegral(patch) && IsIntegral(original));
+            || (IsIntegral(patch) && IsIntegral(original))
+            || (byValue && ((IsFloating(patch) && IsFloating(original)) || (IsPointerSized(patch) && IsPointerSized(original))));
     }
+
+    // Harmony loads the argument as is; by value the runtime converts between these on the stack.
+    private static bool IsFloating(Type type) => type == typeof(float) || type == typeof(double);
+
+    private static bool IsPointerSized(Type type) => type.IsPointer || IsIntegral(type);
 
     private static bool IsIntegral(Type type) =>
         type.IsEnum || (type.IsPrimitive && type != typeof(float) && type != typeof(double));

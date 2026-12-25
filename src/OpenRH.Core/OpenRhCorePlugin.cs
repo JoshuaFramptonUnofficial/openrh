@@ -55,6 +55,8 @@ public sealed class OpenRhCorePlugin : MelonPlugin
     private OpenRhModuleLoader _moduleLoader = null!;
     private string _openRhRoot = string.Empty;
     private string _startedAtUtc = string.Empty;
+    private string? _coreDllSha256;
+    private int _reportedPatchCount;
 
     public override void OnPreInitialization()
     {
@@ -81,7 +83,8 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         Directory.CreateDirectory(_openRhRoot);
         Directory.CreateDirectory(openRhModsDir);
 
-        _config = new OpenRhConfig(userDataDir);
+        _config = new OpenRhConfig(userDataDir, _logger);
+        _coreDllSha256 = DiagnosticsTools.TryHashFile(MelonAssembly?.Location);
 
         var steamBuildId = SteamManifestParser.TryReadBuildIdFromGameDirectory(gameDir);
         var unityVersion = TryGetUnityVersion();
@@ -122,6 +125,9 @@ public sealed class OpenRhCorePlugin : MelonPlugin
             $"Unity: {unityVersion ?? "unknown"}, active .wotwmod count: {activeModIds.Count}");
 
         WireMelonEvents();
+
+        // Replace the previous session's report now, so a crash during startup is not reported with old results.
+        FlushSessionReport();
     }
 
     public override void OnApplicationStarted()
@@ -130,7 +136,9 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         var openRhModsDir = Path.Combine(MelonEnvironment.ModsDirectory, "OpenRH");
 
         WireCoreLifecycleHooks();
+        FlushSessionReport();
         _moduleLoader.DiscoverAndInitialize(openRhModsDir);
+        FlushSessionReport();
         _moduleLoader.NotifyGameReady();
         _context.Events.Publish(new GameReadyEvent(_context.Game.SteamBuildId, _context.Game.UnityVersion));
 
@@ -153,6 +161,12 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         MelonEvents.OnSceneWasLoaded.Subscribe((buildIndex, sceneName) =>
         {
             _context.Events.Publish(new SceneLoadedEvent(buildIndex, sceneName ?? string.Empty));
+
+            // Patches applied after startup would otherwise only be saved on a clean exit.
+            if (_context.Patches.Results.Count != _reportedPatchCount)
+            {
+                FlushSessionReport();
+            }
         });
 
         MelonEvents.OnSceneWasUnloaded.Subscribe((buildIndex, sceneName) =>
@@ -176,11 +190,26 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
     private void FlushSessionReport()
     {
+        try
+        {
+            var report = BuildSessionReport();
+            DiagnosticsTools.WriteSessionReport(_openRhRoot, report, _logger);
+            _reportedPatchCount = report.Patches.Count;
+        }
+        catch (Exception ex)
+        {
+            // Diagnostics run between startup steps and must never stop them.
+            _logger.Warn($"Could not build the session report: {ex.Message}");
+        }
+    }
+
+    private OpenRhSessionReport BuildSessionReport()
+    {
         var legacyMods = MelonMod.RegisteredMelons
             .Select(m => $"{m.Info.Name} v{m.Info.Version} ({m.Info.Author})")
             .ToArray();
 
-        var report = new OpenRhSessionReport(
+        return new OpenRhSessionReport(
             OpenRhVersion: OpenRhVersion.CurrentString,
             RuntimeHost: $"MelonLoader {MelonLoader.Properties.BuildInfo.Version}",
             StartedAtUtc: _startedAtUtc,
@@ -190,9 +219,10 @@ public sealed class OpenRhCorePlugin : MelonPlugin
             ActiveDataModIds: _context.Game.ActiveDataModIds.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToArray(),
             OpenRhModules: _moduleLoader.Modules.Select(m => m.Summary).ToArray(),
             LegacyMelonMods: legacyMods,
-            Patches: _context.Patches.Results.Select(SafePatchSummary.FromResult).ToArray());
-
-        DiagnosticsTools.WriteSessionReport(_openRhRoot, report, _logger);
+            Patches: _context.Patches.Results.Select(SafePatchSummary.FromResult).ToArray())
+        {
+            CoreDllSha256 = _coreDllSha256
+        };
     }
 
     private static string? TryGetUnityVersion()

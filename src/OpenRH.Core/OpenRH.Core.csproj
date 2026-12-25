@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="OpenRH.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\OpenRH.API\OpenRH.API.csproj">
       <Private>false</Private>
     </ProjectReference>
@@ -14,6 +18,10 @@
   <ItemGroup>
     <Reference Include="MelonLoader">
       <HintPath>$(MelonLoaderNet6Dir)/MelonLoader.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Tomlet">
+      <HintPath>$(MelonLoaderNet6Dir)/Tomlet.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="0Harmony">

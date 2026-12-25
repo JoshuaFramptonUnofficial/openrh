@@ -1,9 +1,13 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
 using OpenRH.API;
 using OpenRH.API.Assets;
+using OpenRH.API.Diagnostics;
 using OpenRH.API.Events;
 using OpenRH.API.Game;
 using OpenRH.API.Patching;
+using OpenRH.Core;
 using Xunit;
 
 namespace OpenRH.Tests;
@@ -214,6 +218,41 @@ public sealed class SafePatchCoordinatorTests
         Assert.Equal(PatchState.Applied, found.State);
     }
 
+    [RhSafePatch("attr.patch.ambiguous-prefix", nameof(FakeTarget), nameof(FakeTarget.UsesLegacy2005CloseHornRoute))]
+    private static class UnreadableHolder
+    {
+        public static void Prefix() { }
+        public static void Prefix(int unused) { }
+    }
+
+    [RhSafePatch(" ", nameof(FakeTarget), nameof(FakeTarget.UsesLegacy2005CloseHornRoute))]
+    private static class BlankIdHolder
+    {
+        public static void Postfix() { }
+    }
+
+    [RhSafePatch("attr.patch.zz-last", nameof(FakeTarget), nameof(FakeTarget.UsesLegacy2005CloseHornRoute))]
+    private static class HolderAfterUnreadableOnes
+    {
+        public static void Postfix() { }
+    }
+
+    [Fact]
+    public void RegisterAll_IsolatesUnreadableHolders_AndAppliesEachPatchOnce()
+    {
+        var engine = new MockPatchEngine();
+        engine.Types[nameof(FakeTarget)] = typeof(FakeTarget);
+        var coordinator = new SafePatchCoordinator(engine, () => 27615308, _ => false, () => true);
+
+        coordinator.RegisterAll("first.module", typeof(SafePatchCoordinatorTests).Assembly);
+        var second = coordinator.RegisterAll("second.module", typeof(SafePatchCoordinatorTests).Assembly);
+
+        Assert.Equal(2, coordinator.Results.Count(r => r.Id.EndsWith(nameof(UnreadableHolder)) && r.State == PatchState.DisabledError));
+        Assert.Equal(2, coordinator.Results.Count(r => r.Id.EndsWith(nameof(BlankIdHolder)) && r.State == PatchState.DisabledError));
+        Assert.Single(engine.Applied, a => a.Id == "attr.patch.zz-last");
+        Assert.Contains(second, r => r.Id == "attr.patch.zz-last" && r.State == PatchState.Applied);
+    }
+
     [Fact]
     public void IsolatesEngineExceptions()
     {
@@ -242,6 +281,229 @@ public sealed class SafePatchCoordinatorTests
     }
 }
 
+public sealed class CoreFaultIsolationTests
+{
+    private static int _goodRuns;
+
+    private static class Target
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static int Value() => 1;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static int Shared() => 1;
+    }
+
+    private static class Patches
+    {
+        public static void Good() => _goodRuns++;
+        public static void BadPostfix(int missing) { }
+        public static IEnumerable<CodeInstruction> Broken(IEnumerable<CodeInstruction> instructions) =>
+            throw new InvalidOperationException("broken transpiler");
+    }
+
+    private sealed class NullLogger : IRhLogger
+    {
+        public void Info(string message) { }
+        public void Warn(string message) { }
+        public void Error(string message) { }
+        public void Debug(string message) { }
+    }
+
+    private sealed class BrokenAssembly : Assembly
+    {
+        public override object[] GetCustomAttributes(Type attributeType, bool inherit) =>
+            (object[])Array.CreateInstance(attributeType, 0);
+        public override Type[] GetTypes() => throw new FileNotFoundException("missing dependency");
+        public override AssemblyName[] GetReferencedAssemblies() => new[] { new AssemblyName("OpenRH.API") };
+        public override string Location => string.Empty;
+        public override AssemblyName GetName() => new("BrokenMod");
+    }
+
+    [Fact]
+    public void HarmonyEngine_FailedPatch_LeavesOtherPatchesOnSameMethodWorking()
+    {
+        var target = typeof(Target).GetMethod(nameof(Target.Value))!;
+        var good = typeof(Patches).GetMethod(nameof(Patches.Good))!;
+        var broken = typeof(Patches).GetMethod(nameof(Patches.Broken))!;
+        var engine = new HarmonySafePatchEngine("openrh.tests.first");
+        engine.ApplyPatch("good", target, null, good, null);
+
+        Assert.ThrowsAny<Exception>(() => engine.ApplyPatch("broken", target, null, null, broken));
+
+        _goodRuns = 0;
+        Target.Value();
+        Assert.Equal(1, _goodRuns);
+
+        new HarmonySafePatchEngine("openrh.tests.second").ApplyPatch("later", target, good, null, null);
+        _goodRuns = 0;
+        Target.Value();
+        Assert.Equal(2, _goodRuns);
+    }
+
+    [Fact]
+    public void HarmonyEngine_FailedPatch_RestoresOtherOwnersUseOfTheSameMethod()
+    {
+        var target = typeof(Target).GetMethod(nameof(Target.Shared))!;
+        var good = typeof(Patches).GetMethod(nameof(Patches.Good))!;
+        var bad = typeof(Patches).GetMethod(nameof(Patches.BadPostfix))!;
+        new HarmonySafePatchEngine("openrh.tests.other-owner").ApplyPatch("other", target, null, good, null);
+
+        Assert.ThrowsAny<Exception>(() =>
+            new HarmonySafePatchEngine("openrh.tests.ours").ApplyPatch("ours", target, good, bad, null));
+
+        _goodRuns = 0;
+        Target.Shared();
+        Assert.Equal(1, _goodRuns);
+        Assert.Equal(new[] { "openrh.tests.other-owner" }, HarmonyLib.Harmony.GetPatchInfo(target).Owners);
+    }
+
+    [Theory]
+    [InlineData("DisabledPatches = \"a.one, b.two\"", "a.one|b.two")]
+    [InlineData("DisabledPatches = [ \"a.one\" ]", null)]
+    [InlineData("DisabledPatches = 5", null)]
+    [InlineData("DisabledPatches = a.one", null)]
+    public void Config_ReadsDisabledPatchesWrittenAsText(string line, string? expected)
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, $"[OpenRH]\n{line}\n");
+            var ids = OpenRhConfig.ReadDisabledPatchesText(path, new NullLogger());
+            Assert.Equal(expected, ids is null ? null : string.Join("|", ids));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void SessionReport_HashesDll_AndToleratesMissingFile()
+    {
+        var path = typeof(CoreFaultIsolationTests).Assembly.Location;
+
+        Assert.Matches("^[0-9a-f]{64}$", DiagnosticsTools.TryHashFile(path));
+        Assert.Null(DiagnosticsTools.TryHashFile(path + ".missing"));
+        Assert.Null(DiagnosticsTools.TryHashFile(string.Empty));
+    }
+
+    [Fact]
+    public void ModuleLoader_ReportsUnreadableAssembly_InsteadOfThrowing()
+    {
+        var loader = new OpenRhModuleLoader(null!, new NullLogger());
+
+        loader.ScanAssembly(new BrokenAssembly());
+
+        var record = Assert.Single(loader.Modules);
+        Assert.Equal("BrokenMod", record.Summary.Id);
+        Assert.Equal("Error", record.Summary.Status);
+        Assert.Contains("missing dependency", record.Summary.Note);
+    }
+}
+
+public sealed class ModuleSettingsTests : IDisposable
+{
+    private const string Module = "05revive.enhanced";
+    private readonly string _userData = Path.Combine(Path.GetTempPath(), $"openrh-settings-{Guid.NewGuid():N}");
+
+    public ModuleSettingsTests()
+    {
+        // MelonLoader normally gets its base folder from the native bootstrap.
+        Directory.CreateDirectory(Path.Combine(_userData, "UserData"));
+        var loader = MelonLoader.LoaderConfig.Current.Loader;
+        if (string.IsNullOrEmpty(loader.BaseDirectory))
+        {
+            loader.GetType().GetProperty(nameof(loader.BaseDirectory))!.SetValue(loader, _userData);
+        }
+    }
+
+    public void Dispose()
+    {
+        MelonLoader.MelonPreferences.Categories.Clear();
+        Directory.Delete(_userData, recursive: true);
+    }
+
+    // Forgets everything MelonLoader has in memory, as a new game launch would.
+    private MelonSettingsStore Restart()
+    {
+        MelonLoader.MelonPreferences.Categories.Clear();
+        return new MelonSettingsStore(_userData);
+    }
+
+    private string CfgPath(string module) => Path.Combine(_userData, "OpenRH", $"{module}.cfg");
+
+    [Fact]
+    public void ValuesAndDescriptions_SurviveEditReloadAndSave()
+    {
+        var store = Restart();
+        store.GetOrCreate(Module, "Volume", 0.25f, "Engine volume.");
+        store.GetOrCreate(Module, "horn.enabled", true, "Close horn.");
+        store.GetOrCreate(Module, "Max count", 3, "With a space.");
+        store.Save(Module);
+
+        var path = CfgPath(Module);
+        var text = File.ReadAllText(path);
+        Assert.StartsWith("[OpenRH-05revive_enhanced]", text);
+        Assert.Contains("Volume = 0.25", text);
+        File.WriteAllText(path, text
+            .Replace("Volume = 0.25", "Volume = 0.75")
+            .Replace("horn_enabled = true", "horn_enabled = false")
+            .Replace("\"Max count\" = 3", "\"Max count\" = 9"));
+
+        for (var launch = 0; launch < 2; launch++)
+        {
+            store = Restart();
+            Assert.Equal(0.75f, store.GetOrCreate(Module, "Volume", 0.25f, "Engine volume."));
+            Assert.False(store.GetOrCreate(Module, "horn.enabled", true, "Close horn."));
+            Assert.Equal(9, store.GetOrCreate(Module, "Max count", 3, "With a space."));
+            store.Save(Module);
+
+            text = File.ReadAllText(path);
+            Assert.Contains("# Engine volume.\nVolume = 0.75", text);
+            Assert.Contains("# Close horn.\nhorn_enabled = false", text);
+            Assert.Contains("# With a space.\n\"Max count\" = 9", text);
+        }
+    }
+
+    [Theory]
+    [InlineData("[OpenRH_05revive]\nenhanced = {  }\n", 0.25f)]
+    [InlineData("[OpenRH_05revive.enhanced]\nVolume = 0.5\n", 0.5f)]
+    public void OldNestedSection_IsMoved(string oldText, float expected)
+    {
+        var store = Restart();
+        File.WriteAllText(CfgPath(Module), oldText);
+
+        Assert.Equal(expected, store.GetOrCreate(Module, "Volume", 0.25f, "Engine volume."));
+        store.Save(Module);
+
+        var text = File.ReadAllText(CfgPath(Module));
+        Assert.DoesNotContain("OpenRH_05revive", text);
+        Assert.Single(text.Split('\n'), l => l.StartsWith('['));
+        Assert.Equal(expected, Restart().GetOrCreate(Module, "Volume", 0f));
+    }
+
+    [Fact]
+    public void SimilarModuleIdsAndKeys_StaySeparate()
+    {
+        var ids = new[] { "a.b", "a_b", "a.b_c", "a_b.c", "a.b.c", "a b" };
+        Assert.Equal(ids.Length, ids.Select(MelonSettingsStore.GetCategoryId).Distinct().Count());
+        Assert.Equal("OpenRH_a_b", MelonSettingsStore.GetCategoryId("a_b")); // Already worked; must not move.
+
+        var store = Restart();
+        store.GetOrCreate("a.b", "x.y", 1);
+        store.GetOrCreate("a.b", "x_y", 2);
+        store.GetOrCreate("a_b", "x_y", 3);
+        store.Save("a.b");
+        store.Save("a_b");
+
+        store = Restart();
+        Assert.Equal(1, store.GetOrCreate("a.b", "x.y", 0));
+        Assert.Equal(2, store.GetOrCreate("a.b", "x_y", 0));
+        Assert.Equal(3, store.GetOrCreate("a_b", "x_y", 0));
+    }
+}
+
 public sealed class PatchSignatureTests
 {
     private sealed class Target
@@ -249,6 +511,8 @@ public sealed class PatchSignatureTests
         private int _count = 0;
         public void IsEnabledOn(object tripod) => _count++;
         public static int Sum(int left, int right) => left + right;
+        public static void Scale(float factor) { }
+        public static unsafe void Raw(void* data) { }
     }
 
     private static class Patches
@@ -262,6 +526,9 @@ public sealed class PatchSignatureTests
         public static void WrongArgumentType(string left) { }
         public static void WrongResultType(string __result) { }
         public static void VoidResult(object __result) { }
+        public static void WiderFloat(double factor) { }
+        public static void FloatByRef(ref double factor) { }
+        public static void PointerAsIntPtr(IntPtr data) { }
         public static int Passthrough(int value, int right) => value;
     }
 
@@ -315,6 +582,8 @@ public sealed class PatchSignatureTests
     [InlineData(nameof(Target.IsEnabledOn), nameof(Patches.ByIndex))]
     [InlineData(nameof(Target.Sum), nameof(Patches.Sum))]
     [InlineData(nameof(Target.Sum), nameof(Patches.Passthrough))]
+    [InlineData(nameof(Target.Scale), nameof(Patches.WiderFloat))]
+    [InlineData(nameof(Target.Raw), nameof(Patches.PointerAsIntPtr))]
     public void AcceptsValidSignatures(string target, string postfix)
     {
         var result = Apply(new Engine(), target, postfix);
@@ -328,6 +597,7 @@ public sealed class PatchSignatureTests
     [InlineData(nameof(Target.IsEnabledOn), nameof(Patches.BadField))]
     [InlineData(nameof(Target.IsEnabledOn), nameof(Patches.VoidResult))]
     [InlineData(nameof(Target.Sum), nameof(Patches.WrongArgumentType))]
+    [InlineData(nameof(Target.Scale), nameof(Patches.FloatByRef))]
     [InlineData(nameof(Target.Sum), nameof(Patches.WrongResultType))]
     public void RejectsInvalidSignatures(string target, string postfix)
     {
@@ -450,6 +720,15 @@ public sealed class ParsersAndHelpersTests
         // Once tripped, action is skipped cleanly.
         Assert.False(guard.Run(() => ran++));
         Assert.Equal(2, ran);
+    }
+
+    [Fact]
+    public void FaultGuard_ContainsThrowingTripCallback()
+    {
+        var guard = new RhFaultGuard("audio", maxConsecutiveErrors: 1, _ => throw new InvalidOperationException("callback"));
+
+        Assert.False(guard.Run(() => throw new InvalidOperationException("feature")));
+        Assert.True(guard.IsTripped);
     }
 
     [Fact]
