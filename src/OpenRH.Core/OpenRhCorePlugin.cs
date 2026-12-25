@@ -8,6 +8,7 @@ using OpenRH.API.Components;
 using OpenRH.API.Diagnostics;
 using OpenRH.API.Events;
 using OpenRH.API.Game;
+using OpenRH.API.Overlay;
 using OpenRH.API.Patching;
 using OpenRH.API.Settings;
 
@@ -21,7 +22,8 @@ internal sealed class OpenRhContext : IRhContext
         IRhEventBus events,
         IRhComponentRegistry components,
         IRhAssetLoader assets,
-        IRhSettingsStore settings)
+        IRhSettingsStore settings,
+        IRhOverlay overlay)
     {
         Game = game;
         Patches = patches;
@@ -29,6 +31,7 @@ internal sealed class OpenRhContext : IRhContext
         Components = components;
         Assets = assets;
         Settings = settings;
+        Overlay = overlay;
     }
 
     public Version ApiVersion => OpenRhVersion.Current;
@@ -38,6 +41,8 @@ internal sealed class OpenRhContext : IRhContext
     public IRhComponentRegistry Components { get; }
     public IRhAssetLoader Assets { get; }
     public IRhSettingsStore Settings { get; }
+    public IRhOverlay Overlay { get; }
+    public IRhLoadedMods Loaded { get; internal set; } = RhNoLoadedMods.Instance;
     public IRhLogger CreateLogger(string scope) => new MelonRhLogger(scope);
 }
 
@@ -53,6 +58,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
     private OpenRhConfig _config = null!;
     private OpenRhContext _context = null!;
     private OpenRhModuleLoader _moduleLoader = null!;
+    private MelonSettingsStore _settings = null!;
     private string _openRhRoot = string.Empty;
     private string _startedAtUtc = string.Empty;
     private string? _coreDllSha256;
@@ -113,12 +119,12 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
         var components = new Il2CppComponentRegistry();
         var assets = new UnityAssetLoader(Path.Combine(openRhModsDir, "Assets"));
-        var settings = new MelonSettingsStore(userDataDir);
+        _settings = new MelonSettingsStore(userDataDir, _logger);
 
-        _context = new OpenRhContext(gameInfo, patches, events, components, assets, settings);
-        OpenRhRuntime.Initialize(_context);
-
+        _context = new OpenRhContext(gameInfo, patches, events, components, assets, _settings, new RhOverlayRegistry());
         _moduleLoader = new OpenRhModuleLoader(_context, _logger);
+        _context.Loaded = new LoadedMods(_moduleLoader);
+        OpenRhRuntime.Initialize(_context);
 
         _logger.Info(
             $"OpenRH v{OpenRhVersion.CurrentString} initialized — Steam build: {steamBuildId?.ToString() ?? "unknown"}, " +
@@ -158,9 +164,20 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
     private void WireMelonEvents()
     {
+        var dispatch = _moduleLoader.Dispatcher;
+        MelonEvents.OnUpdate.Subscribe(() =>
+        {
+            dispatch.Update();
+            _settings.FlushDue();
+        });
+        MelonEvents.OnFixedUpdate.Subscribe(dispatch.FixedUpdate);
+        MelonEvents.OnLateUpdate.Subscribe(dispatch.LateUpdate);
+        MelonEvents.OnGUI.Subscribe(dispatch.Gui);
+
         MelonEvents.OnSceneWasLoaded.Subscribe((buildIndex, sceneName) =>
         {
             _context.Events.Publish(new SceneLoadedEvent(buildIndex, sceneName ?? string.Empty));
+            dispatch.SceneLoaded(buildIndex, sceneName ?? string.Empty);
 
             // Patches applied after startup would otherwise only be saved on a clean exit.
             if (_context.Patches.Results.Count != _reportedPatchCount)
@@ -172,11 +189,13 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         MelonEvents.OnSceneWasUnloaded.Subscribe((buildIndex, sceneName) =>
         {
             _context.Events.Publish(new SceneUnloadedEvent(buildIndex, sceneName ?? string.Empty));
+            dispatch.SceneUnloaded(buildIndex, sceneName ?? string.Empty);
         });
 
         MelonEvents.OnApplicationQuit.Subscribe(() =>
         {
             _moduleLoader.NotifyShutdown();
+            _settings.FlushAll();
             FlushSessionReport();
         });
     }
@@ -205,20 +224,16 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
     private OpenRhSessionReport BuildSessionReport()
     {
-        var legacyMods = MelonMod.RegisteredMelons
-            .Select(m => $"{m.Info.Name} v{m.Info.Version} ({m.Info.Author})")
-            .ToArray();
-
         return new OpenRhSessionReport(
             OpenRhVersion: OpenRhVersion.CurrentString,
-            RuntimeHost: $"MelonLoader {MelonLoader.Properties.BuildInfo.Version}",
+            RuntimeHost: LoadedMods.HostName,
             StartedAtUtc: _startedAtUtc,
             SteamBuildId: _context.Game.SteamBuildId,
             UnityVersion: _context.Game.UnityVersion,
             AllowUncheckedBuildPatches: _config.AllowUncheckedBuildPatches,
             ActiveDataModIds: _context.Game.ActiveDataModIds.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToArray(),
             OpenRhModules: _moduleLoader.Modules.Select(m => m.Summary).ToArray(),
-            LegacyMelonMods: legacyMods,
+            LegacyMelonMods: LoadedMods.LegacyMods(),
             Patches: _context.Patches.Results.Select(SafePatchSummary.FromResult).ToArray())
         {
             CoreDllSha256 = _coreDllSha256
@@ -241,7 +256,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 // Declared by attribute so the offline preflight can check them like module patches.
 internal static class CoreEventPatches
 {
-    [RhSafePatch("openrh.core.event.tripod-rise-finished", "TripodRiseManager", "AIGo", 27615308,
+    [RhSafePatch("openrh.core.event.tripod-rise-finished", "TripodRiseManager", "AIGo", 27615308, 27655002,
         Description = "Emits TripodRiseFinishedEvent when TripodRiseManager.AIGo hands control to tripod AI.")]
     internal static class TripodRiseFinished
     {
@@ -251,7 +266,7 @@ internal static class CoreEventPatches
         }
     }
 
-    [RhSafePatch("openrh.core.event.uberpod-converted", "UberPodSwitcher", "ConvertToUber", 27615308,
+    [RhSafePatch("openrh.core.event.uberpod-converted", "UberPodSwitcher", "ConvertToUber", 27615308, 27655002,
         Description = "Emits UberpodConvertedEvent when a tripod converts to an Uberpod.")]
     internal static class UberpodConverted
     {
@@ -261,7 +276,7 @@ internal static class CoreEventPatches
         }
     }
 
-    [RhSafePatch("openrh.core.event.probe-built", "ProbeSnakeRigBinder", "Build", 27615308,
+    [RhSafePatch("openrh.core.event.probe-built", "ProbeSnakeRigBinder", "Build", 27615308, 27655002,
         Description = "Emits ProbeBuiltEvent when a probe snake rig is built.")]
     internal static class ProbeBuilt
     {

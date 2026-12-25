@@ -43,6 +43,28 @@ public sealed record SafePatchSummary(
         result.Reason);
 }
 
+/// <summary>Read-only view of what the loader found in this session.</summary>
+public interface IRhLoadedMods
+{
+    /// <summary>Every OpenRH module that was found, including the ones that are not running.</summary>
+    IReadOnlyList<ModuleSummary> Modules { get; }
+
+    /// <summary>Code mods that use the loader directly, as "Name vVersion (Author)".</summary>
+    IReadOnlyList<string> LegacyMelonMods { get; }
+
+    string RuntimeHost { get; }
+}
+
+/// <summary>Used by contexts that do not track loaded mods, such as test doubles.</summary>
+public sealed class RhNoLoadedMods : IRhLoadedMods
+{
+    public static readonly RhNoLoadedMods Instance = new();
+
+    public IReadOnlyList<ModuleSummary> Modules => Array.Empty<ModuleSummary>();
+    public IReadOnlyList<string> LegacyMelonMods => Array.Empty<string>();
+    public string RuntimeHost => string.Empty;
+}
+
 /// <summary>
 /// Structured diagnostic summary written to OpenRH/last-session.json so Redline
 /// can attach clean loader/patch state to player bug reports.

@@ -8,7 +8,20 @@ OpenRH separates the **public mod API** from the **underlying loader runtime** s
 
 - **`src/OpenRH.API/` (`UserLibs/OpenRH.API.dll`)** — Public contract referenced by code mods. Exposes safe patching, game-build and base-`.wotwmod` detection, game lifecycle events, component registration, runtime asset/audio loading, settings, fault-isolation guards, and structured diagnostics without coupling mods to loader internals.
 - **`src/OpenRH.Core/` (`Plugins/OpenRH.Core.dll`)** — Runtime host that discovers OpenRH modules, verifies safe-patch targets before patching, handles per-patch kill-switches, emits game lifecycle events, brands the loader console as `OpenRH`, and writes `OpenRH/last-session.json` diagnostics.
+- **`src/OpenRH.Overlay/` (`Mods/OpenRH/OpenRH.Overlay.dll`)** — The in-game overlay, itself an ordinary OpenRH module. The loader and all other mods work without it.
 - **`packaging/`** — Deterministic Redline Overlay packager (`upstream.lock.json`, `build_overlay.py`) and the reversible `openrh-toggle.ps1` (`winhttp.dll` <-> `winhttp.dll.disabled`) switch for launching 100% vanilla without uninstalling.
+
+## In-Game Overlay
+
+Press **Insert** in the game to open the overlay, and Insert or Esc to close it. The key can be changed on the overlay's *OpenRH* page. While it is open the game keeps running but does not react to the mouse or keyboard.
+
+- **Mods**: which mods are running, and what is switched off and why.
+- **Mod options**: the switches of the `.wotwmod` mods that are turned on. The game only allows changes in the main menu.
+- **Loading screens**: show your own PNG or JPG pictures from `UserData/OpenRH/LoadingScreens/`, or those a mod ships.
+- **Sounds**: pick a sound set that a mod ships, or put your own WAV, OGG or MP3 files in `UserData/OpenRH/Sounds/`, named like the game sounds they replace.
+- **OpenRH**: overlay key, text size, versions and the logs folder.
+
+Mods can add their own pages; see [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md#settings-and-overlay-pages).
 
 ## Building
 
@@ -29,6 +42,8 @@ powershell -ExecutionPolicy Bypass -File packaging/openrh-toggle.ps1 status
 powershell -ExecutionPolicy Bypass -File packaging/openrh-toggle.ps1 off
 powershell -ExecutionPolicy Bypass -File packaging/openrh-toggle.ps1 on
 ```
+
+The overlay module is not part of `OpenRH.sln`, because it compiles against the interop assemblies of an installed game. `--build` includes it when it finds them in `--game-dir`; to build it alone, run `dotnet build src/OpenRH.Overlay -c Release -p:GameDir="<GameDir>"`.
 
 The toggle only renames OpenRH's own `winhttp.dll`. It warns when another MelonLoader proxy (such as `version.dll`) is present, because the game is then not vanilla even with OpenRH off, and refuses `on` in that case.
 

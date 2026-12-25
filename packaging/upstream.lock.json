@@ -1,6 +1,6 @@
 {
-  "openrhVersion": "0.1.0",
-  "checkedGameBuilds": [27615308],
+  "openrhVersion": "0.2.0",
+  "checkedGameBuilds": [27615308, 27655002],
   "unityVersion": "6000.7.0",
   "il2cppMetadataVersion": 112,
   "assets": {

@@ -1,0 +1,20 @@
+using OpenRH.API;
+using OpenRH.API.Settings;
+
+namespace OpenRH.Overlay.Pages;
+
+internal static class OpenRhPage
+{
+    public static void Add(IRhContext context, RhSetting<string> key, RhSetting<float> textSize)
+    {
+        var logs = Path.Combine(context.Game.GameDirectory, "MelonLoader");
+        context.Overlay.AddPage(OverlayModule.Id, "OpenRH", 40)
+            .KeyBind("Open and close this overlay", key, "Esc also closes it.")
+            .Slider("Text size", textSize, 0.8f, 1.4f, 0.05f, "0%")
+            .Section("Versions")
+            .Text($"OpenRH {OpenRhVersion.CurrentString}, running on {context.Loaded.RuntimeHost}")
+            .Text($"Game build {context.Game.SteamBuildId?.ToString() ?? "unknown"}, Unity {context.Game.UnityVersion ?? "unknown"}")
+            .Section("When something goes wrong")
+            .Button("Open logs folder", () => Folders.Open(logs), "Latest.log is the current session. Send it along when you report a problem.");
+    }
+}

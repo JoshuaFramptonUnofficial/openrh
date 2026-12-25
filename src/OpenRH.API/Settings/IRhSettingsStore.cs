@@ -8,6 +8,9 @@ public interface IRhSettingsStore
     T GetOrCreate<T>(string moduleId, string key, T defaultValue, string? description = null);
     void Set<T>(string moduleId, string key, T value);
     void Save(string moduleId);
+
+    /// <summary>Saves a moment after the last call, and at the latest when the game closes.</summary>
+    void SaveSoon(string moduleId) => Save(moduleId);
 }
 
 /// <summary>

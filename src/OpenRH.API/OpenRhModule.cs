@@ -3,6 +3,7 @@ using OpenRH.API.Components;
 using OpenRH.API.Diagnostics;
 using OpenRH.API.Events;
 using OpenRH.API.Game;
+using OpenRH.API.Overlay;
 using OpenRH.API.Patching;
 using OpenRH.API.Settings;
 
@@ -44,6 +45,15 @@ public abstract class OpenRhModule
     public virtual void OnInitialize(IRhContext context) { }
     public virtual void OnGameReady(IRhContext context) { }
     public virtual void OnShutdown() { }
+
+    // Unity callbacks on the main thread. A callback that keeps throwing is switched off for the
+    // rest of the session; the module's other callbacks go on.
+    public virtual void OnUpdate() { }
+    public virtual void OnFixedUpdate() { }
+    public virtual void OnLateUpdate() { }
+    public virtual void OnGui() { }
+    public virtual void OnSceneLoaded(int buildIndex, string sceneName) { }
+    public virtual void OnSceneUnloaded(int buildIndex, string sceneName) { }
 }
 
 /// <summary>
@@ -58,6 +68,11 @@ public interface IRhContext
     IRhComponentRegistry Components { get; }
     IRhAssetLoader Assets { get; }
     IRhSettingsStore Settings { get; }
+    IRhOverlay Overlay { get; }
+
+    /// <summary>What is loaded in this session, for display. Complete once OnGameReady runs.</summary>
+    IRhLoadedMods Loaded => RhNoLoadedMods.Instance;
+
     IRhLogger CreateLogger(string scope);
 }
 

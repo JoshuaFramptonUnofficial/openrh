@@ -121,8 +121,11 @@ internal sealed class MelonSettingsStore : IRhSettingsStore
     private readonly Dictionary<string, MelonPreferences_Category> _categories = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(MelonPreferences_Category Category, string EntryId), string> _entryKeys = new();
 
-    public MelonSettingsStore(string userDataDir)
+    private readonly SaveDebouncer _pending;
+
+    public MelonSettingsStore(string userDataDir, IRhLogger? logger = null)
     {
+        _pending = new SaveDebouncer(SaveNow, logger);
         _settingsRoot = Path.Combine(userDataDir, "OpenRH");
         Directory.CreateDirectory(_settingsRoot);
     }
@@ -144,6 +147,18 @@ internal sealed class MelonSettingsStore : IRhSettingsStore
     }
 
     public void Save(string moduleId)
+    {
+        _pending.Forget(moduleId);
+        SaveNow(moduleId);
+    }
+
+    public void SaveSoon(string moduleId) => _pending.Request(moduleId);
+
+    internal void FlushDue() => _pending.FlushDue();
+
+    internal void FlushAll() => _pending.FlushAll();
+
+    private void SaveNow(string moduleId)
     {
         if (_categories.TryGetValue(moduleId, out var category))
         {

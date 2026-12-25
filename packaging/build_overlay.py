@@ -2,7 +2,7 @@
 """Build, verify, and optionally stage the Redline-ready OpenRH Overlay ZIP.
 
 Reads pinned upstream URLs and SHA-256 hashes from packaging/upstream.lock.json,
-builds OpenRH.API and OpenRH.Core, verifies every asset, and packs a clean
+builds OpenRH.API, OpenRH.Core and the in-game overlay module, verifies every asset, and packs a clean
 game-folder-relative Overlay ZIP for Redline.
 """
 
@@ -208,11 +208,41 @@ def build_dotnet_projects(cache_dir: Path, configuration: str = "Release") -> tu
     return api_dll, core_dll
 
 
+def build_overlay_module(cache_dir: Path, game_dir: Path, configuration: str = "Release") -> Path | None:
+    """Build the in-game overlay. It compiles against the interop assemblies of an installed game."""
+    interop_dir = game_dir / "MelonLoader" / "Il2CppAssemblies"
+    if not (interop_dir / "Assembly-CSharp.dll").is_file():
+        print(
+            f"WARNING: no interop assemblies in {interop_dir}. The package will NOT contain the in-game overlay. "
+            "Pass --game-dir with a game folder where OpenRH has run once."
+        )
+        return None
+
+    project_dir = REPO_ROOT / "src" / "OpenRH.Overlay"
+    cmd = [
+        "dotnet",
+        "build",
+        str(project_dir / "OpenRH.Overlay.csproj"),
+        "-c",
+        configuration,
+        f"-p:OpenRHCacheDir={cache_dir}",
+        f"-p:GameDir={game_dir}",
+    ]
+    print("Running:", " ".join(cmd))
+    subprocess.run(cmd, cwd=REPO_ROOT, check=True)
+
+    overlay_dll = project_dir / "bin" / configuration / "net6.0" / "OpenRH.Overlay.dll"
+    if not overlay_dll.is_file():
+        raise RuntimeError(f"Expected built assembly missing: {overlay_dll}")
+    return overlay_dll
+
+
 def assemble_overlay_tree(
     lock: dict,
     upstream_paths: dict[str, Path],
     api_dll: Path,
     core_dll: Path,
+    overlay_dll: Path | None,
     stage_dir: Path,
 ) -> Path:
     if stage_dir.exists():
@@ -257,6 +287,8 @@ def assemble_overlay_tree(
 
     shutil.copy2(api_dll, userlibs_dir / "OpenRH.API.dll")
     shutil.copy2(core_dll, plugins_dir / "OpenRH.Core.dll")
+    if overlay_dll is not None:
+        shutil.copy2(overlay_dll, mods_openrh_dir / "OpenRH.Overlay.dll")
 
     # Copy documentation, toggle helper, and machine-readable OpenRH overlay metadata
     shutil.copy2(REPO_ROOT / "LICENSE", openrh_dir / "LICENSE")
@@ -436,7 +468,7 @@ def main() -> int:
     parser.add_argument(
         "--game-dir",
         default=r"C:\Program Files (x86)\Steam\steamapps\common\The War of the Worlds Red Horizon",
-        help="Game folder used with --toggle.",
+        help="Game folder used with --toggle, and by --build for the interop assemblies the overlay needs.",
     )
     parser.add_argument("--configuration", default="Release", choices=["Debug", "Release"])
     args = parser.parse_args()
@@ -453,8 +485,9 @@ def main() -> int:
         return 0
 
     api_dll, core_dll = build_dotnet_projects(cache_dir, args.configuration)
+    overlay_dll = build_overlay_module(cache_dir, Path(args.game_dir), args.configuration)
     stage_dir = cache_dir / "stage" / f"openrh-{lock['openrhVersion']}"
-    assemble_overlay_tree(lock, upstream_paths, api_dll, core_dll, stage_dir)
+    assemble_overlay_tree(lock, upstream_paths, api_dll, core_dll, overlay_dll, stage_dir)
 
     out_dir = cache_dir / "dist"
     zip_path = out_dir / f"OpenRH-v{lock['openrhVersion']}-win-x64.zip"

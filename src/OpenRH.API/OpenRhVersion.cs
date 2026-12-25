@@ -5,8 +5,8 @@ namespace OpenRH.API;
 /// </summary>
 public static class OpenRhVersion
 {
-    public const string CurrentString = "0.1.0";
-    public static readonly Version Current = new(0, 1, 0);
+    public const string CurrentString = "0.2.0";
+    public static readonly Version Current = new(0, 2, 0);
 
     public static bool TryParse(string? raw, out Version version)
     {

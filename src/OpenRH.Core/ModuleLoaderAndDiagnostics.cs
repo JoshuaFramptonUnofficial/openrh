@@ -23,9 +23,11 @@ internal sealed class OpenRhModuleLoader
     {
         _context = context;
         _logger = logger;
+        Dispatcher = new ModuleDispatcher(logger);
     }
 
     public IReadOnlyList<LoadedModuleRecord> Modules => _records;
+    public ModuleDispatcher Dispatcher { get; }
 
     public void DiscoverAndInitialize(string openRhModsDirectory)
     {
@@ -203,6 +205,7 @@ internal sealed class OpenRhModuleLoader
 
                 instance.OnInitialize(_context);
                 _context.Patches.RegisterAll(meta.Id, asm);
+                Dispatcher.Add(meta.Id, instance);
 
                 _logger.Info($"Loaded OpenRH module '{meta.Name}' ({meta.Id} v{meta.Version}) by {meta.Author}.");
                 _records.Add(new LoadedModuleRecord(
@@ -220,6 +223,24 @@ internal sealed class OpenRhModuleLoader
             }
         }
     }
+}
+
+/// <summary>Backs <see cref="IRhContext.Loaded"/>.</summary>
+internal sealed class LoadedMods : IRhLoadedMods
+{
+    private readonly OpenRhModuleLoader _loader;
+
+    public LoadedMods(OpenRhModuleLoader loader) => _loader = loader;
+
+    public static string HostName => $"MelonLoader {MelonLoader.Properties.BuildInfo.Version}";
+
+    public static string[] LegacyMods() => MelonMod.RegisteredMelons
+        .Select(m => $"{m.Info.Name} v{m.Info.Version} ({m.Info.Author})")
+        .ToArray();
+
+    public IReadOnlyList<ModuleSummary> Modules => _loader.Modules.Select(m => m.Summary).ToArray();
+    public IReadOnlyList<string> LegacyMelonMods => LegacyMods();
+    public string RuntimeHost => HostName;
 }
 
 internal static class DiagnosticsTools

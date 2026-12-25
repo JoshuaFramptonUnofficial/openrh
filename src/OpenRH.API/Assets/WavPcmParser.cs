@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.Text;
+using System.Runtime.InteropServices;
 
 namespace OpenRH.API.Assets;
 
@@ -9,11 +9,15 @@ public sealed record WavPcmData(int Channels, int SampleRate, float[] Samples)
 }
 
 /// <summary>
-/// Dependency-free RIFF WAV decoder (PCM 16-bit, PCM 24-bit, IEEE Float 32-bit) so OpenRH
+/// Dependency-free RIFF WAV decoder (PCM 8, 16, 24 and 32 bit, and 32-bit float) so OpenRH
 /// modules can create Unity AudioClips at runtime without needing a matching Unity Editor.
 /// </summary>
 public static class WavPcmParser
 {
+    private const int Pcm = 1;
+    private const int IeeeFloat = 3;
+    private const int Extensible = 0xFFFE;
+
     public static WavPcmData ParseFile(string path)
     {
         return Parse(File.ReadAllBytes(path));
@@ -26,92 +30,110 @@ public static class WavPcmParser
             throw new InvalidDataException("WAV data too short.");
         }
 
-        if (Encoding.ASCII.GetString(data[..4]) != "RIFF" ||
-            Encoding.ASCII.GetString(data.Slice(8, 4)) != "WAVE")
+        if (!data.StartsWith("RIFF"u8) || !data.Slice(8, 4).SequenceEqual("WAVE"u8))
         {
             throw new InvalidDataException("Not a valid RIFF/WAVE file.");
         }
 
-        ushort audioFormat = 0;
-        ushort channels = 0;
+        int format = 0;
+        int channels = 0;
         int sampleRate = 0;
-        ushort bitsPerSample = 0;
-        ReadOnlySpan<byte> pcmBytes = default;
-        bool hasFmt = false;
+        int bits = 0;
+        ReadOnlySpan<byte> pcm = default;
         bool hasData = false;
 
         int offset = 12;
-        while (offset + 8 <= data.Length)
+        while (offset + 8 <= data.Length && !hasData)
         {
-            var chunkId = Encoding.ASCII.GetString(data.Slice(offset, 4));
-            var chunkSize = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset + 4, 4));
+            var id = data.Slice(offset, 4);
+            var size = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 4, 4));
             offset += 8;
 
-            if (chunkSize < 0 || offset + chunkSize > data.Length)
+            // Programs that write a WAV as a stream leave the size of the last chunk at 0xFFFFFFFF.
+            var length = (int)Math.Min(size, (uint)(data.Length - offset));
+            var chunk = data.Slice(offset, length);
+            if (id.SequenceEqual("fmt "u8) && length >= 16)
             {
-                break;
+                format = BinaryPrimitives.ReadUInt16LittleEndian(chunk);
+                channels = BinaryPrimitives.ReadUInt16LittleEndian(chunk[2..]);
+                sampleRate = BinaryPrimitives.ReadInt32LittleEndian(chunk[4..]);
+                bits = BinaryPrimitives.ReadUInt16LittleEndian(chunk[14..]);
+                if (format == Extensible && length >= 26)
+                {
+                    format = BinaryPrimitives.ReadUInt16LittleEndian(chunk[24..]);
+                }
             }
-
-            if (chunkId == "fmt " && chunkSize >= 16)
+            else if (id.SequenceEqual("data"u8))
             {
-                audioFormat = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-                channels = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset + 2, 2));
-                sampleRate = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset + 4, 4));
-                bitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset + 14, 2));
-                hasFmt = true;
-            }
-            else if (chunkId == "data")
-            {
-                pcmBytes = data.Slice(offset, chunkSize);
+                pcm = chunk;
                 hasData = true;
             }
 
-            offset += chunkSize + (chunkSize & 1); // RIFF word alignment
+            offset = (int)Math.Min((long)offset + length + (length & 1), data.Length); // RIFF word alignment
         }
 
-        if (!hasFmt || !hasData || channels == 0 || sampleRate <= 0)
+        if (!hasData || channels == 0 || sampleRate <= 0)
         {
             throw new InvalidDataException("WAV missing required fmt or data chunks.");
         }
 
-        float[] floats;
-        if (audioFormat == 1 && bitsPerSample == 16)
+        var samples = (format, bits) switch
         {
-            int count = pcmBytes.Length / 2;
-            floats = new float[count];
-            for (int i = 0; i < count; i++)
-            {
-                short s = BinaryPrimitives.ReadInt16LittleEndian(pcmBytes.Slice(i * 2, 2));
-                floats[i] = s / 32768f;
-            }
-        }
-        else if (audioFormat == 1 && bitsPerSample == 24)
+            (Pcm, 8) => From8(pcm),
+            (Pcm, 16) => From16(pcm),
+            (Pcm, 24) => From24(pcm),
+            (Pcm, 32) => From32(pcm),
+            (IeeeFloat, 32) => MemoryMarshal.Cast<byte, float>(pcm[..(pcm.Length & ~3)]).ToArray(),
+            _ => throw new InvalidDataException($"Unsupported WAV format={format}, bitsPerSample={bits}.")
+        };
+
+        return new WavPcmData(channels, sampleRate, samples);
+    }
+
+    private static float[] From8(ReadOnlySpan<byte> pcm)
+    {
+        var samples = new float[pcm.Length];
+        for (int i = 0; i < samples.Length; i++)
         {
-            int count = pcmBytes.Length / 3;
-            floats = new float[count];
-            for (int i = 0; i < count; i++)
-            {
-                int b0 = pcmBytes[i * 3];
-                int b1 = pcmBytes[i * 3 + 1];
-                int b2 = (sbyte)pcmBytes[i * 3 + 2];
-                int val = (b2 << 16) | (b1 << 8) | b0;
-                floats[i] = val / 8388608f;
-            }
-        }
-        else if (audioFormat == 3 && bitsPerSample == 32)
-        {
-            int count = pcmBytes.Length / 4;
-            floats = new float[count];
-            for (int i = 0; i < count; i++)
-            {
-                floats[i] = BinaryPrimitives.ReadSingleLittleEndian(pcmBytes.Slice(i * 4, 4));
-            }
-        }
-        else
-        {
-            throw new NotSupportedException($"Unsupported WAV format={audioFormat}, bitsPerSample={bitsPerSample}.");
+            samples[i] = (pcm[i] - 128) / 128f;
         }
 
-        return new WavPcmData(channels, sampleRate, floats);
+        return samples;
+    }
+
+    private static float[] From16(ReadOnlySpan<byte> pcm)
+    {
+        var values = MemoryMarshal.Cast<byte, short>(pcm[..(pcm.Length & ~1)]);
+        var samples = new float[values.Length];
+        for (int i = 0; i < samples.Length; i++)
+        {
+            samples[i] = values[i] / 32768f;
+        }
+
+        return samples;
+    }
+
+    private static float[] From24(ReadOnlySpan<byte> pcm)
+    {
+        var samples = new float[pcm.Length / 3];
+        for (int i = 0; i < samples.Length; i++)
+        {
+            int at = i * 3;
+            samples[i] = ((pcm[at + 2] << 24) | (pcm[at + 1] << 16) | (pcm[at] << 8)) / 2147483648f;
+        }
+
+        return samples;
+    }
+
+    private static float[] From32(ReadOnlySpan<byte> pcm)
+    {
+        var values = MemoryMarshal.Cast<byte, int>(pcm[..(pcm.Length & ~3)]);
+        var samples = new float[values.Length];
+        for (int i = 0; i < samples.Length; i++)
+        {
+            samples[i] = values[i] / 2147483648f;
+        }
+
+        return samples;
     }
 }
