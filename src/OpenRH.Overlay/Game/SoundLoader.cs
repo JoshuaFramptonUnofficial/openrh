@@ -20,12 +20,12 @@ internal sealed class SoundLoader
     private const long MaxTotalBytes = 1_000_000_000;
 
     private readonly IRhLogger _logger;
-    private readonly Dictionary<Version, AudioClip> _clips = new();
-    private readonly Dictionary<Version, string> _failed = new();
-    private readonly List<Version> _waiting = new();
+    private readonly Dictionary<SoundCopy, AudioClip> _clips = new();
+    private readonly Dictionary<SoundVersion, string> _failed = new();
+    private readonly List<SoundCopy> _waiting = new();
 
     // Until the result is taken, so decoded samples never pile up in memory.
-    private readonly HashSet<Version> _decoding = new();
+    private readonly HashSet<SoundCopy> _decoding = new();
     private readonly ConcurrentQueue<Decoded> _decoded = new();
     private Il2CppStructArray<float>? _slice;
     private Upload? _upload;
@@ -33,22 +33,12 @@ internal sealed class SoundLoader
 
     public SoundLoader(IRhLogger logger) => _logger = logger;
 
-    /// <summary>One state of a file: a changed file is a new version.</summary>
-    internal readonly record struct Version(string Path, float GainDb, long Changed, long Size)
-    {
-        public static Version Of(SoundSource source)
-        {
-            var info = new FileInfo(source.Path);
-            return new Version(source.Path, source.GainDb, info.Exists ? info.LastWriteTimeUtc.Ticks : 0, info.Exists ? info.Length : 0);
-        }
-    }
-
-    private sealed record Decoded(Version Version, WavPcmData? Data, string? Error);
+    private sealed record Decoded(SoundCopy Copy, WavPcmData? Data, string? Error);
 
     private sealed class Upload
     {
-        public Upload(Version version, WavPcmData data, AudioClip clip) => (Version, Data, Clip) = (version, data, clip);
-        public Version Version { get; }
+        public Upload(SoundCopy copy, WavPcmData data, AudioClip clip) => (Copy, Data, Clip) = (copy, data, clip);
+        public SoundCopy Copy { get; }
         public WavPcmData Data { get; }
         public AudioClip Clip { get; }
         public int Done { get; set; }
@@ -56,35 +46,39 @@ internal sealed class SoundLoader
 
     public int Remaining => _waiting.Count + _decoding.Count + (_upload is null ? 0 : 1);
 
-    public AudioClip? Get(Version version) => _clips.TryGetValue(version, out var clip) && clip != null ? clip : null;
+    public AudioClip? Get(SoundCopy copy) => _clips.TryGetValue(copy, out var clip) && clip != null ? clip : null;
 
-    public string? ErrorOf(Version version) => _failed.GetValueOrDefault(version);
+    /// <summary>The file in any of its copies.</summary>
+    public AudioClip? Get(SoundVersion file) => _clips.FirstOrDefault(c => c.Key.File == file && c.Value != null).Value;
 
-    public void Request(Version version, bool first = false)
+    public string? ErrorOf(SoundVersion file) => _failed.GetValueOrDefault(file);
+
+    public void Request(SoundCopy copy, bool first = false)
     {
-        if (Get(version) is not null || _failed.ContainsKey(version) || _decoding.Contains(version) || _upload?.Version == version)
+        if (Get(copy) is not null || _failed.ContainsKey(copy.File) || _decoding.Contains(copy) || _upload?.Copy == copy)
         {
             return;
         }
 
-        _waiting.Remove(version);
-        _waiting.Insert(first ? 0 : _waiting.Count, version);
+        _waiting.Remove(copy);
+        _waiting.Insert(first ? 0 : _waiting.Count, copy);
     }
 
     public void ForgetWaiting() => _waiting.Clear();
 
     public void RetryFailed() => _failed.Clear();
 
-    public void Unload(Version version)
+    /// <summary>Only for a clip that nothing refers to.</summary>
+    public void Unload(SoundCopy copy)
     {
-        if (_clips.Remove(version, out var clip) && clip != null)
+        if (_clips.Remove(copy, out var clip) && clip != null)
         {
             _bytes -= BytesOf(clip.samples, clip.channels);
             UnityEngine.Object.Destroy(clip);
         }
     }
 
-    public IEnumerable<Version> Loaded => _clips.Keys;
+    public IEnumerable<SoundCopy> Loaded => _clips.Keys;
 
     /// <summary>Call once per frame.</summary>
     public void Update()
@@ -93,13 +87,18 @@ internal sealed class SoundLoader
         {
             var next = _waiting[0];
             _waiting.RemoveAt(0);
+            if (_failed.ContainsKey(next.File))
+            {
+                continue;
+            }
+
             _decoding.Add(next);
             _ = Task.Run(() => _decoded.Enqueue(Decode(next)));
         }
 
         if (_upload is null && _decoded.TryDequeue(out var decoded))
         {
-            _decoding.Remove(decoded.Version);
+            _decoding.Remove(decoded.Copy);
             Begin(decoded);
         }
 
@@ -114,20 +113,20 @@ internal sealed class SoundLoader
                 var broken = _upload;
                 _upload = null;
                 UnityEngine.Object.Destroy(broken.Clip);
-                Fail(broken.Version, "the game could not take it", ex.ToString());
+                Fail(broken.Copy.File, "the game could not take it", ex.ToString());
             }
         }
     }
 
-    private static Decoded Decode(Version version)
+    private static Decoded Decode(SoundCopy copy)
     {
         try
         {
-            return new Decoded(version, AudioFile.Load(version.Path, version.GainDb), null);
+            return new Decoded(copy, AudioFile.Load(copy.File.Path, copy.File.GainDb), null);
         }
         catch (Exception ex)
         {
-            return new Decoded(version, null, ex.Message);
+            return new Decoded(copy, null, ex.Message);
         }
     }
 
@@ -135,26 +134,26 @@ internal sealed class SoundLoader
     {
         if (decoded.Data is not { } data)
         {
-            Fail(decoded.Version, decoded.Error ?? "unknown error");
+            Fail(decoded.Copy.File, decoded.Error ?? "unknown error");
             return;
         }
 
         if (_bytes + BytesOf(data.SampleFrames, data.Channels) > MaxTotalBytes)
         {
-            Fail(decoded.Version, "too many sounds are on: together they would need more than 1 GB of memory");
+            Fail(decoded.Copy.File, "the sounds of this session would need more than 1 GB of memory; turn some off and restart the game");
             return;
         }
 
-        var clip = AudioClip.Create(Path.GetFileNameWithoutExtension(decoded.Version.Path), data.SampleFrames, data.Channels, data.SampleRate, false);
+        var clip = AudioClip.Create(decoded.Copy.FileName, data.SampleFrames, data.Channels, data.SampleRate, false);
         if (clip == null)
         {
-            Fail(decoded.Version, "the game could not take it");
+            Fail(decoded.Copy.File, "the game could not take it");
             return;
         }
 
         // The game unloads unused assets on every load and cannot see that this one is in use.
         clip.hideFlags = HideFlags.HideAndDontSave;
-        _upload = new Upload(decoded.Version, data, clip);
+        _upload = new Upload(decoded.Copy, data, clip);
     }
 
     private void Continue(Upload upload)
@@ -180,17 +179,17 @@ internal sealed class SoundLoader
 
         if (upload.Done >= total)
         {
-            _clips[upload.Version] = upload.Clip;
+            _clips[upload.Copy] = upload.Clip;
             _bytes += BytesOf(upload.Data.SampleFrames, channels);
             _upload = null;
             _slice = Remaining == 0 ? null : _slice;
         }
     }
 
-    private void Fail(Version version, string reason, string? details = null)
+    private void Fail(SoundVersion file, string reason, string? details = null)
     {
-        _failed[version] = reason;
-        _logger.Warn($"Sound '{Path.GetFileName(version.Path)}' cannot be used: {details ?? reason}");
+        _failed[file] = reason;
+        _logger.Warn($"Sound '{Path.GetFileName(file.Path)}' cannot be used: {details ?? reason}");
     }
 
     private static long BytesOf(int frames, int channels) => (long)frames * channels * sizeof(float);

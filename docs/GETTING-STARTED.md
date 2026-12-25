@@ -83,9 +83,10 @@ Put a sound set in `Mods/OpenRH/Assets/<moduleId>/Sounds/<Set name>/`. Players c
 ```
 
 - Replacing works by name, **everywhere in the game**. If your mod has a clip with a name the game uses too, rename yours, or a set changes both.
-- The game ties some timing and loudness to clip names; its `SoundPacks.md` explains which. As in a sound pack, a mapped clip keeps the name of your file.
+- The game ties some timing and loudness to clip names; its `SoundPacks.md` explains which. As in a sound pack, a clip mapped in `sounds.json` does not get the name of the game's clip, so none of that applies to it.
 - Changes apply within seconds, also during a game. Order: the game's own sound packs win, then the player's files in `UserData/OpenRH/Sounds/`, then sound sets.
-- Sounds are kept decoded in memory, about 23 MB for a minute of 48 kHz stereo. A file can be 10 minutes and 200 MB, all sounds together 1 GB.
+- Sounds are kept decoded in memory, about 23 MB for a minute of 48 kHz stereo. What was used once stays there until the game closes, because spawned objects may still refer to it; switching back and forth needs no more. A file can be 10 minutes and 200 MB, all sounds of a session together 1 GB. A file mapped to several clips counts once for each.
+- Some names belong to several game clips. When such a replacement is switched off, objects that spawned while it was on keep it until they are gone.
 
 ## Installing Locally
 

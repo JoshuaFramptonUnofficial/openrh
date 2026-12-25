@@ -268,4 +268,233 @@ public sealed class SoundTests : IDisposable
         Assert.Null(SoundLibrary.OtherCapitals("Click", clips));
         Assert.Null(SoundLibrary.OtherCapitals("Clack", clips));
     }
+
+    /// <summary>
+    /// Swaps sounds the way the game's SoundSwap does: by clip name, in prefabs and spawned objects alike, with
+    /// an undo list that only knows the objects it has changed itself.
+    /// </summary>
+    private sealed class FakeGame : ISoundGame<FakeClip>
+    {
+        private readonly List<(FakeObject Owner, FakeClip Clip)> _undo = new();
+        private IReadOnlyDictionary<string, FakeClip> _ours = new Dictionary<string, FakeClip>();
+        private Dictionary<string, FakeClip> _merged = new();
+
+        public List<FakeObject> Objects { get; } = new();
+        public List<FakeClip> OwnClips { get; } = new();
+        public Dictionary<string, FakeClip> WeaponMod { get; } = new();
+        public Dictionary<string, FakeClip> SoundPack { get; } = new();
+        public int Replaced { get; private set; }
+
+        public FakeObject Add(FakeClip clip)
+        {
+            if (!OwnClips.Contains(clip))
+            {
+                OwnClips.Add(clip);
+            }
+
+            return Spawn(new FakeObject { Clip = clip });
+        }
+
+        public FakeObject Spawn(FakeObject prefab)
+        {
+            var item = new FakeObject { Clip = prefab.Clip };
+            Objects.Add(item);
+            return item;
+        }
+
+        public bool Same(FakeClip a, FakeClip b) => ReferenceEquals(a, b);
+        public void Rename(FakeClip clip, string name) => clip.Name = name;
+        public FakeClip? Replacement(string clip) => _merged.GetValueOrDefault(clip);
+
+        public IReadOnlyDictionary<string, FakeClip> Originals(IReadOnlyCollection<string> names) =>
+            OwnClips.Where(c => names.Contains(c.Name)).GroupBy(c => c.Name).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.Single());
+
+        public void Replace(IReadOnlyDictionary<string, FakeClip> clips)
+        {
+            Replaced++;
+            _ours = clips;
+            Refresh();
+        }
+
+        public void Refresh()
+        {
+            for (var i = _undo.Count - 1; i >= 0; i--)
+            {
+                _undo[i].Owner.Clip = _undo[i].Clip;
+            }
+
+            _undo.Clear();
+            _merged = new[] { WeaponMod, _ours, SoundPack }.SelectMany(m => m).GroupBy(m => m.Key).ToDictionary(g => g.Key, g => g.Last().Value);
+            foreach (var item in Objects)
+            {
+                if (_merged.TryGetValue(item.Clip.Name, out var clip) && clip != item.Clip)
+                {
+                    _undo.Add((item, item.Clip));
+                    item.Clip = clip;
+                }
+            }
+        }
+    }
+
+    private sealed class FakeClip
+    {
+        public FakeClip(string name) => Name = name;
+        public string Name { get; set; }
+    }
+
+    private sealed class FakeObject
+    {
+        public FakeClip Clip { get; set; } = null!;
+    }
+
+    private readonly FakeGame _game = new();
+    private readonly Dictionary<SoundCopy, FakeClip> _clips = new();
+
+    /// <summary>Entries are "game clip=folder/file.wav".</summary>
+    private Dictionary<string, SoundCopy> Want(long changed, params string[] entries) => SoundCopy.For(
+        entries.Select(e => e.Split('=')).ToDictionary(e => e[0], e => new SoundSource(e[1])),
+        source => new SoundVersion(source.Path, 0f, changed, 1));
+
+    private bool Switch(SoundLedger<FakeClip> ledger, Dictionary<string, SoundCopy> wanted)
+    {
+        foreach (var copy in wanted.Values.Where(c => !_clips.ContainsKey(c)))
+        {
+            _clips[copy] = new FakeClip(copy.FileName);
+        }
+
+        return ledger.Switch(wanted, copy => _clips[copy]);
+    }
+
+    [Fact]
+    public void Switching_AlsoReachesObjectsSpawnedWhileASetWasOn()
+    {
+        var (horn, click) = (new FakeClip("Horn"), new FakeClip("Click"));
+        var (prefab, other) = (_game.Add(horn), _game.Add(click));
+        var ledger = new SoundLedger<FakeClip>(_game);
+        var setA = Want(1, "Horn=a/Horn.wav");
+        var setB = Want(1, "Horn=b/my_horn.wav", "my_horn=b/my_horn.wav");
+
+        Assert.True(Switch(ledger, setA));
+        var during = _game.Spawn(prefab);
+        Assert.Same(_clips[setA["Horn"]], during.Clip);
+        Assert.Equal("Horn", during.Clip.Name);
+
+        Assert.True(Switch(ledger, setB));
+        var duringB = _game.Spawn(prefab);
+        Assert.All(new[] { prefab, during, duringB }, o => Assert.Same(_clips[setB["Horn"]], o.Clip));
+
+        Assert.True(Switch(ledger, Want(1)));
+        Assert.All(new[] { prefab, during, duringB, _game.Spawn(prefab) }, o => Assert.Same(horn, o.Clip));
+        Assert.Same(click, other.Clip);
+        Assert.Equal(new[] { "Horn", "Click" }, _game.OwnClips.Select(c => c.Name));
+
+        // The game undoes and repeats everything when another mod changes something.
+        _game.Refresh();
+        Assert.All(new[] { prefab, during, duringB }, o => Assert.Same(horn, o.Clip));
+    }
+
+    [Fact]
+    public void Switching_ReusesClips_AndNeverUnloadsWhatTheGameHas()
+    {
+        _game.Add(new FakeClip("Horn"));
+        var ledger = new SoundLedger<FakeClip>(_game);
+        var (setA, setB) = (Want(1, "Horn=a/Horn.wav"), Want(1, "Horn=b/Horn.wav"));
+        Assert.True(ledger.MayUnload(setA["Horn"]));
+        for (var i = 0; i < 20; i++)
+        {
+            Switch(ledger, setA);
+            Assert.Equal("Horn", _clips[setA["Horn"]].Name);
+            Switch(ledger, setB);
+            Switch(ledger, Want(1));
+        }
+
+        Assert.Equal(2, _clips.Count);
+        Assert.False(ledger.MayUnload(setA["Horn"]));
+        Assert.False(ledger.MayUnload(setB["Horn"]));
+
+        var times = _game.Replaced;
+        Assert.False(Switch(ledger, Want(1)));
+        Assert.Equal(times, _game.Replaced);
+    }
+
+    [Fact]
+    public void Switching_ToAChangedFile_ReplacesTheOldVersionEverywhere()
+    {
+        var horn = new FakeClip("Horn");
+        var prefab = _game.Add(horn);
+        var ledger = new SoundLedger<FakeClip>(_game);
+        var (before, after) = (Want(1, "Horn=own/Horn.wav"), Want(2, "Horn=own/Horn.wav"));
+        Switch(ledger, before);
+        var spawned = _game.Spawn(prefab);
+        Switch(ledger, after);
+        Assert.NotSame(_clips[before["Horn"]], _clips[after["Horn"]]);
+        Assert.All(new[] { prefab, spawned }, o => Assert.Same(_clips[after["Horn"]], o.Clip));
+        Switch(ledger, Want(2));
+        Assert.All(new[] { prefab, spawned }, o => Assert.Same(horn, o.Clip));
+    }
+
+    [Fact]
+    public void Switching_WithOneFileForSeveralClips_GivesEachItsOwnBack()
+    {
+        var (step1, step2) = (new FakeClip("Step1"), new FakeClip("Step2"));
+        var prefabs = new[] { _game.Add(step1), _game.Add(step2) };
+        var ledger = new SoundLedger<FakeClip>(_game);
+        Switch(ledger, Want(1, "silence=a/silence.wav", "Step1=a/silence.wav", "Step2=a/silence.wav"));
+        var spawned = prefabs.Select(_game.Spawn).ToArray();
+        Assert.Equal(2, _clips.Count);
+
+        // Only one of them stays replaced.
+        Switch(ledger, Want(1, "silence=a/silence.wav", "Step2=a/silence.wav"));
+        Assert.Same(step1, spawned[0].Clip);
+        Assert.Equal("silence", spawned[1].Clip.Name[..7]);
+
+        Switch(ledger, Want(1));
+        Assert.Equal(new[] { step1, step2 }, spawned.Select(o => o.Clip));
+    }
+
+    [Fact]
+    public void Switching_WhenSeveralGameClipsShareAName_KeepsTheOldSoundRatherThanAWrongOne()
+    {
+        var (first, second) = (new FakeClip("1"), new FakeClip("1"));
+        var (prefab, other) = (_game.Add(first), _game.Add(second));
+        var ledger = new SoundLedger<FakeClip>(_game);
+        var wanted = Want(1, "1=own/1.wav");
+        Switch(ledger, wanted);
+        var spawned = _game.Spawn(prefab);
+        Switch(ledger, Want(1));
+        Assert.Equal((first, second), (prefab.Clip, other.Clip));
+        Assert.Same(_clips[wanted["1"]], spawned.Clip);
+        Assert.False(ledger.MayUnload(wanted["1"]));
+
+        Switch(ledger, Want(1, "1=b/1.wav"));
+        Assert.Same(prefab.Clip, spawned.Clip);
+    }
+
+    [Fact]
+    public void Switching_LeavesOtherModsInCharge()
+    {
+        var (horn, gun, pack, weapon) = (new FakeClip("Horn"), new FakeClip("Gun"), new FakeClip("pack horn"), new FakeClip("weapon gun"));
+        var (hornPrefab, gunPrefab) = (_game.Add(horn), _game.Add(gun));
+        var ledger = new SoundLedger<FakeClip>(_game);
+        Switch(ledger, Want(1, "Horn=a/Horn.wav", "Gun=a/bang.wav"));
+        var (spawnedHorn, spawnedGun) = (_game.Spawn(hornPrefab), _game.Spawn(gunPrefab));
+
+        // A sound pack that is turned on now wins over us, and a weapon mod is back once we stop.
+        _game.SoundPack["Horn"] = pack;
+        _game.WeaponMod["Gun"] = weapon;
+        _game.Refresh();
+        ledger.Correct();
+        Assert.All(new[] { hornPrefab, spawnedHorn }, o => Assert.Same(pack, o.Clip));
+
+        Switch(ledger, Want(1));
+        Assert.All(new[] { hornPrefab, spawnedHorn }, o => Assert.Same(pack, o.Clip));
+        Assert.All(new[] { gunPrefab, spawnedGun }, o => Assert.Same(weapon, o.Clip));
+
+        _game.SoundPack.Clear();
+        _game.WeaponMod.Clear();
+        _game.Refresh();
+        ledger.Correct();
+        Assert.All(new[] { hornPrefab, spawnedHorn }, o => Assert.Same(horn, o.Clip));
+        Assert.All(new[] { gunPrefab, spawnedGun }, o => Assert.Same(gun, o.Clip));
+    }
 }
