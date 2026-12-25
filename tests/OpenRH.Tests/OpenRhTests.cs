@@ -242,6 +242,119 @@ public sealed class SafePatchCoordinatorTests
     }
 }
 
+public sealed class PatchSignatureTests
+{
+    private sealed class Target
+    {
+        private int _count = 0;
+        public void IsEnabledOn(object tripod) => _count++;
+        public static int Sum(int left, int right) => left + right;
+    }
+
+    private static class Patches
+    {
+        public static void WrongName(object go) { }
+        public static void RightName(ref object tripod, object __instance, object __state) { }
+        public static void ByIndex(object __0, object[] __args, int ____count) { }
+        public static void BadIndex(object __1) { }
+        public static void BadField(int ___missing) { }
+        public static void Sum(ref int __result, int left, ref int __1) { }
+        public static void WrongArgumentType(string left) { }
+        public static void WrongResultType(string __result) { }
+        public static void VoidResult(object __result) { }
+        public static int Passthrough(int value, int right) => value;
+    }
+
+    private sealed class Engine : ISafePatchEngine
+    {
+        public int Applied { get; private set; }
+        public Exception? ThrowOnApply { get; set; }
+
+        public Type? ResolveType(string targetTypeName) => typeof(Target);
+
+        public void ApplyPatch(
+            string patchId,
+            MethodBase target,
+            MethodInfo? prefix,
+            MethodInfo? postfix,
+            MethodInfo? transpiler,
+            MethodInfo? finalizer = null)
+        {
+            if (ThrowOnApply is not null)
+            {
+                throw ThrowOnApply;
+            }
+
+            Applied++;
+        }
+    }
+
+    private static MethodInfo Patch(string name) => typeof(Patches).GetMethod(name)!;
+
+    private static SafePatchResult Apply(Engine engine, string target, string postfix)
+    {
+        var coordinator = new SafePatchCoordinator(engine, () => 1, _ => false, () => false);
+        return coordinator.Apply(new SafePatchDescriptor(
+            "test", "test", nameof(Target), target, new long[] { 1 }, Postfix: Patch(postfix)));
+    }
+
+    [Fact]
+    public void RejectsUnknownParameterName_BeforeCallingEngine()
+    {
+        var engine = new Engine();
+        var result = Apply(engine, nameof(Target.IsEnabledOn), nameof(Patches.WrongName));
+
+        Assert.Equal(PatchState.DisabledError, result.State);
+        Assert.Contains("'go'", result.Reason);
+        Assert.Contains("has parameters: tripod.", result.Reason);
+        Assert.Equal(0, engine.Applied);
+    }
+
+    [Theory]
+    [InlineData(nameof(Target.IsEnabledOn), nameof(Patches.RightName))]
+    [InlineData(nameof(Target.IsEnabledOn), nameof(Patches.ByIndex))]
+    [InlineData(nameof(Target.Sum), nameof(Patches.Sum))]
+    [InlineData(nameof(Target.Sum), nameof(Patches.Passthrough))]
+    public void AcceptsValidSignatures(string target, string postfix)
+    {
+        var result = Apply(new Engine(), target, postfix);
+
+        Assert.Null(result.Reason);
+        Assert.Equal(PatchState.Applied, result.State);
+    }
+
+    [Theory]
+    [InlineData(nameof(Target.IsEnabledOn), nameof(Patches.BadIndex))]
+    [InlineData(nameof(Target.IsEnabledOn), nameof(Patches.BadField))]
+    [InlineData(nameof(Target.IsEnabledOn), nameof(Patches.VoidResult))]
+    [InlineData(nameof(Target.Sum), nameof(Patches.WrongArgumentType))]
+    [InlineData(nameof(Target.Sum), nameof(Patches.WrongResultType))]
+    public void RejectsInvalidSignatures(string target, string postfix)
+    {
+        var result = Apply(new Engine(), target, postfix);
+
+        Assert.Equal(PatchState.DisabledError, result.State);
+        Assert.StartsWith("Patch signature mismatch:", result.Reason);
+    }
+
+    [Fact]
+    public void EngineFailure_ReportsInnermostMessageOnOneLineAndCapped()
+    {
+        var engine = new Engine
+        {
+            ThrowOnApply = new InvalidOperationException(
+                "IL Compile Error",
+                new ArgumentException("first line\r\nsecond line " + new string('x', 2000)))
+        };
+
+        var result = Apply(engine, nameof(Target.IsEnabledOn), nameof(Patches.RightName));
+
+        Assert.Contains("IL Compile Error -> ArgumentException: first line second line", result.Reason);
+        Assert.DoesNotContain("\n", result.Reason);
+        Assert.True(result.Reason!.Length < 600);
+    }
+}
+
 public sealed class ParsersAndHelpersTests
 {
     [Fact]

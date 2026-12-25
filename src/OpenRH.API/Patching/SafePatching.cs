@@ -95,6 +95,8 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
     private const BindingFlags TargetFlags =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
+    private const int MaxErrorLength = 500;
+
     private readonly ISafePatchEngine _engine;
     private readonly Func<long?> _getSteamBuildId;
     private readonly Func<string, bool> _isDisabledByConfig;
@@ -219,6 +221,31 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
 
         var resolvedDisplay = FormatMethodSignature(resolvedMethod);
 
+        string? mismatch = null;
+        try
+        {
+            mismatch = PatchSignatureValidator.Validate(
+                resolvedMethod, descriptor.Prefix, descriptor.Postfix, descriptor.Finalizer);
+        }
+        catch (Exception ex)
+        {
+            // The check is advisory: if it cannot run, let Harmony decide.
+            _log?.Invoke($"[SafePatch] {descriptor.Id}: signature check skipped: {DescribeException(ex)}", true);
+        }
+
+        if (mismatch is not null)
+        {
+            return Record(new SafePatchResult(
+                descriptor.Id,
+                descriptor.ModuleId,
+                PatchState.DisabledError,
+                descriptor.TargetTypeName,
+                descriptor.TargetMethodName,
+                descriptor.TestedBuilds,
+                ResolvedTarget: resolvedDisplay,
+                Reason: $"Patch signature mismatch: {mismatch}"));
+        }
+
         try
         {
             _engine.ApplyPatch(
@@ -239,7 +266,7 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
                 descriptor.TargetMethodName,
                 descriptor.TestedBuilds,
                 ResolvedTarget: resolvedDisplay,
-                Reason: $"Patch engine failed: {ex.Message}"));
+                Reason: $"Patch engine failed: {DescribeException(ex)}"));
         }
 
         var appliedState = (!isBuildChecked && descriptor.TestedBuilds.Count > 0)
@@ -374,6 +401,22 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
         }
 
         return (list[0], PatchState.Applied, null);
+    }
+
+    // Harmony's outer message is often just "IL Compile Error"; the cause is the innermost exception.
+    private static string DescribeException(Exception ex)
+    {
+        var inner = ex;
+        while (inner.InnerException is not null)
+        {
+            inner = inner.InnerException;
+        }
+
+        var text = ReferenceEquals(inner, ex)
+            ? ex.Message
+            : $"{ex.Message} -> {inner.GetType().Name}: {inner.Message}";
+        text = string.Join(" ", text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+        return text.Length <= MaxErrorLength ? text : text[..(MaxErrorLength - 3)] + "...";
     }
 
     private static bool ParametersMatch(ParameterInfo[] actual, IReadOnlyList<string> expected)

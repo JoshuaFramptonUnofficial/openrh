@@ -169,46 +169,9 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
     private void WireCoreLifecycleHooks()
     {
-        // Safe core event hooks — if a game update renames one of these methods,
-        // SafePatch disables only that hook and logs it cleanly.
-        var risePostfix = typeof(CoreEventBridge).GetMethod(
-            nameof(CoreEventBridge.OnRiseFinishedPostfix),
-            BindingFlags.Static | BindingFlags.NonPublic);
-
-        _context.Patches.Apply(new SafePatchDescriptor(
-            Id: "openrh.core.event.tripod-rise-finished",
-            ModuleId: CoreModuleId,
-            TargetTypeName: "TripodRiseManager",
-            TargetMethodName: "AIGo",
-            TestedBuilds: new long[] { 27615308 },
-            Postfix: risePostfix,
-            Description: "Emits TripodRiseFinishedEvent when TripodRiseManager.AIGo hands control to tripod AI."));
-
-        var uberPostfix = typeof(CoreEventBridge).GetMethod(
-            nameof(CoreEventBridge.OnConvertToUberPostfix),
-            BindingFlags.Static | BindingFlags.NonPublic);
-
-        _context.Patches.Apply(new SafePatchDescriptor(
-            Id: "openrh.core.event.uberpod-converted",
-            ModuleId: CoreModuleId,
-            TargetTypeName: "UberPodSwitcher",
-            TargetMethodName: "ConvertToUber",
-            TestedBuilds: new long[] { 27615308 },
-            Postfix: uberPostfix,
-            Description: "Emits UberpodConvertedEvent when a tripod converts to an Uberpod."));
-
-        var probePostfix = typeof(CoreEventBridge).GetMethod(
-            nameof(CoreEventBridge.OnProbeBuildPostfix),
-            BindingFlags.Static | BindingFlags.NonPublic);
-
-        _context.Patches.Apply(new SafePatchDescriptor(
-            Id: "openrh.core.event.probe-built",
-            ModuleId: CoreModuleId,
-            TargetTypeName: "ProbeSnakeRigBinder",
-            TargetMethodName: "Build",
-            TestedBuilds: new long[] { 27615308 },
-            Postfix: probePostfix,
-            Description: "Emits ProbeBuiltEvent when a probe snake rig is built."));
+        // Safe core event hooks (CoreEventPatches below) — if a game update renames one of these
+        // methods, SafePatch disables only that hook and logs it cleanly.
+        _context.Patches.RegisterAll(CoreModuleId, typeof(OpenRhCorePlugin).Assembly);
     }
 
     private void FlushSessionReport()
@@ -245,20 +208,36 @@ public sealed class OpenRhCorePlugin : MelonPlugin
     }
 }
 
-internal static class CoreEventBridge
+// Declared by attribute so the offline preflight can check them like module patches.
+internal static class CoreEventPatches
 {
-    internal static void OnRiseFinishedPostfix(object __instance)
+    [RhSafePatch("openrh.core.event.tripod-rise-finished", "TripodRiseManager", "AIGo", 27615308,
+        Description = "Emits TripodRiseFinishedEvent when TripodRiseManager.AIGo hands control to tripod AI.")]
+    internal static class TripodRiseFinished
     {
-        OpenRhRuntime.Current?.Events.Publish(new TripodRiseFinishedEvent(null, __instance));
+        internal static void Postfix(object __instance)
+        {
+            OpenRhRuntime.Current?.Events.Publish(new TripodRiseFinishedEvent(null, __instance));
+        }
     }
 
-    internal static void OnConvertToUberPostfix(object __instance)
+    [RhSafePatch("openrh.core.event.uberpod-converted", "UberPodSwitcher", "ConvertToUber", 27615308,
+        Description = "Emits UberpodConvertedEvent when a tripod converts to an Uberpod.")]
+    internal static class UberpodConverted
     {
-        OpenRhRuntime.Current?.Events.Publish(new UberpodConvertedEvent(null, __instance));
+        internal static void Postfix(object __instance)
+        {
+            OpenRhRuntime.Current?.Events.Publish(new UberpodConvertedEvent(null, __instance));
+        }
     }
 
-    internal static void OnProbeBuildPostfix(object __instance)
+    [RhSafePatch("openrh.core.event.probe-built", "ProbeSnakeRigBinder", "Build", 27615308,
+        Description = "Emits ProbeBuiltEvent when a probe snake rig is built.")]
+    internal static class ProbeBuilt
     {
-        OpenRhRuntime.Current?.Events.Publish(new ProbeBuiltEvent(null, __instance));
+        internal static void Postfix(object __instance)
+        {
+            OpenRhRuntime.Current?.Events.Publish(new ProbeBuiltEvent(null, __instance));
+        }
     }
 }

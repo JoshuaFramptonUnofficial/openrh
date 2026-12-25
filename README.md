@@ -30,6 +30,16 @@ powershell -File packaging/openrh-toggle.ps1 off
 powershell -File packaging/openrh-toggle.ps1 on
 ```
 
+## Offline Patch Preflight
+
+Checks every `[RhSafePatch]` in one or more DLLs against the game's generated interop assemblies, without starting the game. It verifies that the target type, method, overload and Prefix/Postfix/Finalizer parameters resolve; no game code is executed. Pass `OpenRH.Core.dll` as well to cover the built-in hooks.
+
+```bash
+dotnet run --project tools/OpenRH.Preflight -c Release -- "<GameDir>/MelonLoader/Il2CppAssemblies" "<GameDir>/Mods/OpenRH/MyMod.dll"
+```
+
+The exit code is 0 when everything resolves, 1 on any failure (including a DLL with no patches) and 2 on bad arguments. Other dependencies are taken from the `net6` folder next to the interop folder; add more with `--lib <dir>`. It does not check tested builds, config kill-switches or transpilers, and passing is not a substitute for an in-game test.
+
 ## Licence
 
 OpenRH is licensed under **GPL-3.0-only** with an additional permission under GPL section 7 allowing mods that only reference the OpenRH API (and include no OpenRH source code) to use any licence. See [`LICENSE`](LICENSE) and [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) for full upstream credits.
