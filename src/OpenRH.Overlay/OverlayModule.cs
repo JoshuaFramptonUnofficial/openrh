@@ -91,7 +91,11 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
         registry.AttachRenderer(this);
     }
 
-    public override void OnGameReady(IRhContext context) => _sounds?.Start();
+    public override void OnGameReady(IRhContext context)
+    {
+        _guard.CheckListed();
+        _sounds?.Start();
+    }
 
     public override void OnUpdate()
     {

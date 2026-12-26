@@ -38,6 +38,25 @@ internal sealed class ModGuard
         }
     }
 
+    /// <summary>For the mods the game listed before OpenRH was there.</summary>
+    public void CheckListed()
+    {
+        try
+        {
+            if (Listed() is { } found)
+            {
+                CheckAll(found);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn($"The list of mods could not be read: {ex}");
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static object? Listed() => Il2CppWotW.Mods.TripodModRegistry.entries;
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void CheckAll(object found)
     {
@@ -92,7 +111,7 @@ internal sealed class ModGuard
 }
 
 /// <summary>The game lists the installed mods at the start and when its Mods menu is refreshed, before it loads any.</summary>
-[RhSafePatch("openrh.overlay.mod-guard", "WotW.Mods.ModCatalog", "Discover", 27696340,
+[RhSafePatch("openrh.overlay.mod-guard", "Il2CppWotW.Mods.ModCatalog", "Discover", 27696340,
     Description = "Keeps mods off that would crash this version of the game.")]
 internal static class ModGuardPatch
 {
