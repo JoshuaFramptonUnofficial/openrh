@@ -17,7 +17,7 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
     internal const string Id = "openrh.overlay";
     private const string DefaultKey = "Insert";
     private const string MainMenuScene = "MainMenu";
-    private const float SecondsInMenuBeforeAsking = 3f;
+    private const float SecondsInMenuFirst = 3f;
 
     private readonly ToastQueue _toasts = new();
     private IRhLogger _logger = null!;
@@ -28,6 +28,7 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
     private OverlayWindow _window = null!;
     private InputLock _lock = null!;
     private SoundsPage? _sounds;
+    private ModGuard _guard = null!;
     private RhFaultGuard _drawGuard = null!;
     private RhFaultGuard _paintGuard = null!;
     private RhFaultGuard _updateGuard = null!;
@@ -70,6 +71,7 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
             _keyChosen.Value = true;
         }
 
+        _guard = ModGuard.Active = new ModGuard(context.Game.DataDirectory, _logger);
         _window = new OverlayWindow(context, registry, _logger);
         _window.CloseRequested += Close;
         _window.PromptAnswered += () => AnswerPrompt(useCandidate: true);
@@ -114,13 +116,20 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
     private void Update()
     {
         _toasts.Expire(Now);
+        var inMenu = IsMenuReady();
+        if (inMenu && _guard.News.Count > 0)
+        {
+            ShowToast($"Kept off, made for an older version of the game: {string.Join(", ", _guard.News.Distinct())}");
+            _guard.News.Clear();
+        }
+
         if (!IsOpen)
         {
             if (Keys.Pressed(_key.Value) && !Keys.GameIsTyping() && !IsBroken)
             {
                 Open();
             }
-            else if (!_keyChosen.Value && !IsBroken && IsTimeToAsk())
+            else if (!_keyChosen.Value && !IsBroken && inMenu && Keys.HasKeyboard)
             {
                 _prompt = new KeyPrompt(_key.Value, combo => KeyAdvice.Warn(combo) ?? KeyAdvice.Clash(combo, OtherPages()));
                 Open();
@@ -194,17 +203,21 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
 
     private IEnumerable<RhOverlayPage> OtherPages() => _registry.Pages.Where(p => p.ModuleId != Id);
 
-    // Not while the game still loads: the menu's first frames take seconds and nobody is watching yet.
-    private bool IsTimeToAsk()
+    // Questions and news wait for this: the menu's first frames take seconds and nobody is watching yet.
+    private bool IsMenuReady()
     {
-        if (!UnityEngine.Application.isFocused || !Keys.HasKeyboard
-            || UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != MainMenuScene)
+        if (_keyChosen.Value && _guard.News.Count == 0)
+        {
+            return false;
+        }
+
+        if (!UnityEngine.Application.isFocused || UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != MainMenuScene)
         {
             return false;
         }
 
         _secondsInMenu += Math.Min(UnityEngine.Time.unscaledDeltaTime, 0.1f);
-        return _secondsInMenu >= SecondsInMenuBeforeAsking;
+        return _secondsInMenu >= SecondsInMenuFirst;
     }
 
     private void AnswerPrompt(bool useCandidate)

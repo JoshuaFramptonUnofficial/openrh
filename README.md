@@ -21,6 +21,8 @@ At the first start, OpenRH asks in the main menu which key opens the overlay: on
 - **Sounds**: pick a sound set that a mod ships, or put your own WAV, OGG or MP3 files in `UserData/OpenRH/Sounds/`, named like the game sounds they replace.
 - **OpenRH**: overlay key (it warns about keys that the game, other mods, Steam or ReShade use), text size, versions and the logs folder.
 
+The overlay also protects the game from one kind of `.wotwmod` that crashes it: a mod that points at effects in the game's own files by their number, after a game update has moved those numbers. Such a mod is marked as unusable, with the reason in the game's Mods menu, and is neither loaded nor switched on. Mods that fail in other ways can still close the game; the game then switches them off itself.
+
 Mods can add their own pages; see [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md#settings-and-overlay-pages).
 
 ## Building
