@@ -9,7 +9,7 @@ internal static class OpenRhPage
     {
         var logs = Path.Combine(context.Game.GameDirectory, "MelonLoader");
         context.Overlay.AddPage(OverlayModule.Id, "OpenRH", 40)
-            .KeyBind("Open and close this overlay", key, "Esc also closes it.")
+            .KeyCombination("Open and close this overlay", key, "One key, or a key together with Ctrl, Shift or Alt. Esc also closes the overlay.")
             .Slider("Text size", textSize, 0.8f, 1.4f, 0.05f, "0%")
             .Section("Versions")
             .Text($"OpenRH {OpenRhVersion.CurrentString}, running on {context.Loaded.RuntimeHost}")

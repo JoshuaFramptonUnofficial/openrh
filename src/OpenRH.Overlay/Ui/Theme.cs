@@ -13,6 +13,9 @@ internal static class Theme
     public const float FooterHeight = 40f;
     public const float Pad = 28f;
 
+    public const float PromptWidth = 640f;
+    public const float PromptKeyHeight = 72f;
+
     public const float SearchHeight = 36f;
     public const float PageItemHeight = 36f;
     public const float GroupHeight = 34f;
@@ -51,6 +54,7 @@ internal static class Theme
 
     // The game's own menu greys, warmed a little; see WOTW.UI.WotWBlackout in the game.
     public const uint Panel = 0x161413F7;
+    public const uint Shade = 0x00000099;
     public const uint Sidebar = 0x100F0EFF;
     public const uint Raised = 0x24211FFF;
     public const uint RaisedHover = 0x302C2AFF;

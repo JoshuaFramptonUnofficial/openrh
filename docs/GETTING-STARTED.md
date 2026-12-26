@@ -41,7 +41,7 @@ internal static class HornRoutePatch
 
 ## Settings and Overlay Pages
 
-A setting is saved in `UserData/OpenRH/<moduleId>.cfg`. A page shows it in the in-game overlay (key: Insert); you describe the controls and OpenRH draws them.
+A setting is saved in `UserData/OpenRH/<moduleId>.cfg`. A page shows it in the in-game overlay (key: Insert, unless the player chose another); you describe the controls and OpenRH draws them.
 
 ```csharp
 public sealed class MyMod : OpenRhModule
@@ -62,6 +62,7 @@ public sealed class MyMod : OpenRhModule
 ```
 
 - The `RhSetting` versions of `Toggle`, `Slider` and `KeyBind` get a Reset button when the value is not the default.
+- `KeyBind` gives you one key. `KeyCombination` also lets the player add Ctrl, Shift and Alt; the value may then be `Ctrl+Insert`, which `RhKeyCombo.TryParse` takes apart. The game may still react to the key itself.
 - Getters, texts and `disabledReason` run every frame while the page is visible, so keep them cheap. Clicks and changes run on the main thread, outside of drawing.
 - `Choice` picks from a list, `List` shows rows with buttons, `Picture` shows a texture. `WhenShown` runs each time the page is opened; use it to look things up again.
 - `context.Overlay.Toast("...")` shows a short message, also while the overlay is closed. Without the overlay module all of these calls still work and show nothing.

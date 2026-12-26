@@ -7,7 +7,7 @@ using OpenRH.Overlay.Logic;
 using OpenRH.Overlay.Pages;
 using OpenRH.Overlay.Ui;
 
-[assembly: RequiresOpenRh("0.2.0")]
+[assembly: RequiresOpenRh("0.3.0")]
 
 namespace OpenRH.Overlay;
 
@@ -16,10 +16,14 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
 {
     internal const string Id = "openrh.overlay";
     private const string DefaultKey = "Insert";
+    private const string MainMenuScene = "MainMenu";
+    private const float SecondsInMenuBeforeAsking = 3f;
 
     private readonly ToastQueue _toasts = new();
     private IRhLogger _logger = null!;
+    private RhOverlayRegistry _registry = null!;
     private RhSetting<string> _key = null!;
+    private RhSetting<bool> _keyChosen = null!;
     private RhSetting<float> _textSize = null!;
     private OverlayWindow _window = null!;
     private InputLock _lock = null!;
@@ -32,6 +36,8 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
     private Exception? _lastError;
     private bool _escape;
     private bool _toldGameWeType;
+    private KeyPrompt? _prompt;
+    private float _secondsInMenu;
 
     public bool IsOpen { get; private set; }
 
@@ -49,7 +55,9 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
             throw new NotSupportedException("This loader keeps its overlay pages in a way this overlay does not know.");
         }
 
-        _key = new RhSetting<string>(context.Settings, Id, "OverlayKey", DefaultKey, "Opens and closes the overlay. A Unity Input System key name.");
+        _registry = registry;
+        _key = new RhSetting<string>(context.Settings, Id, "OverlayKey", DefaultKey, "Opens and closes the overlay. A Unity Input System key name, also with Ctrl, Shift or Alt: Ctrl+Insert.");
+        _keyChosen = new RhSetting<bool>(context.Settings, Id, "OverlayKeyChosen", false, "Set to false to be asked for the key again at the next start.");
         _textSize = new RhSetting<float>(context.Settings, Id, "TextSize", 1f, "Makes the whole overlay larger or smaller.");
         if (!Keys.IsKnown(_key.Value))
         {
@@ -57,8 +65,14 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
             _key.Reset();
         }
 
+        if (_key.Value != DefaultKey)
+        {
+            _keyChosen.Value = true;
+        }
+
         _window = new OverlayWindow(context, registry, _logger);
         _window.CloseRequested += Close;
+        _window.PromptAnswered += () => AnswerPrompt(useCandidate: true);
         _lock = new InputLock(_logger);
         _lock.Escape += () => _escape = true;
         _draw = () => Remember(Draw);
@@ -106,23 +120,47 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
             {
                 Open();
             }
+            else if (!_keyChosen.Value && !IsBroken && IsTimeToAsk())
+            {
+                _prompt = new KeyPrompt(_key.Value, combo => KeyAdvice.Warn(combo) ?? KeyAdvice.Clash(combo, OtherPages()));
+                Open();
+            }
 
             return;
         }
 
         _lock.Maintain();
         _window.TextSize = Math.Clamp(_textSize.Value, 0.5f, 2f);
-        _window.KeyName = _key.Value;
+        _window.KeyName = Keys.Label(_key.Value);
+        _window.HeldKeys = _prompt is not null || _window.Capturing is { AllowsCombination: true } ? Keys.HeldText() : string.Empty;
         _window.RunPending();
         SetTyping(_window.SearchFocused);
 
         // The game tells us when it runs its Escape action; in the main menu it may not have one.
         var escape = _escape || Keys.EscapePressed();
         _escape = false;
-        if (_window.Capturing is not null)
+        if (_prompt is not null)
         {
-            var pressed = escape ? null : Keys.AnyPressed();
-            if (escape || pressed is not null)
+            if (escape)
+            {
+                AnswerPrompt(useCandidate: false);
+            }
+            else if (Keys.PressedCombination() is { } combo && _prompt.Press(combo))
+            {
+                AnswerPrompt(useCandidate: true);
+            }
+        }
+        else if (_window.Capturing is { } control)
+        {
+            if (escape)
+            {
+                _window.FinishCapture(null);
+            }
+            else if (control.AllowsCombination)
+            {
+                CaptureCombination();
+            }
+            else if (Keys.AnyPressed() is { } pressed)
             {
                 _window.FinishCapture(pressed);
             }
@@ -131,6 +169,59 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
         {
             Close();
         }
+    }
+
+    private void CaptureCombination()
+    {
+        if (Keys.PressedCombination() is not { } combo)
+        {
+            return;
+        }
+
+        if (KeyAdvice.Refuse(combo) is { } reason)
+        {
+            ShowToast(reason);
+            return;
+        }
+
+        var own = _window.Capturing;
+        _window.FinishCapture(combo.ToString());
+        if ((KeyAdvice.Warn(combo) ?? KeyAdvice.Clash(combo, _registry.Pages, own)) is { } warning)
+        {
+            ShowToast(warning);
+        }
+    }
+
+    private IEnumerable<RhOverlayPage> OtherPages() => _registry.Pages.Where(p => p.ModuleId != Id);
+
+    // Not while the game still loads: the menu's first frames take seconds and nobody is watching yet.
+    private bool IsTimeToAsk()
+    {
+        if (!UnityEngine.Application.isFocused || !Keys.HasKeyboard
+            || UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != MainMenuScene)
+        {
+            return false;
+        }
+
+        _secondsInMenu += Math.Min(UnityEngine.Time.unscaledDeltaTime, 0.1f);
+        return _secondsInMenu >= SecondsInMenuBeforeAsking;
+    }
+
+    private void AnswerPrompt(bool useCandidate)
+    {
+        if (_prompt is not { } prompt)
+        {
+            return;
+        }
+
+        if (useCandidate)
+        {
+            _key.Value = prompt.Candidate;
+        }
+
+        _keyChosen.Value = true;
+        Close();
+        ShowToast($"{Keys.Label(_key.Value)} opens OpenRH.");
     }
 
     private void Draw()
@@ -147,7 +238,11 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
         UnityEngine.GUI.enabled = true;
         try
         {
-            if (IsOpen)
+            if (IsOpen && _prompt is not null)
+            {
+                _window.DrawKeyPrompt(_prompt);
+            }
+            else if (IsOpen)
             {
                 _window.DrawPanel();
             }
@@ -168,7 +263,7 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
         _escape = false;
         _lock.Hold();
         _window.TextSize = Math.Clamp(_textSize.Value, 0.5f, 2f);
-        _window.KeyName = _key.Value;
+        _window.KeyName = Keys.Label(_key.Value);
         _window.Opened();
     }
 
@@ -180,6 +275,7 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
         }
 
         IsOpen = false;
+        _prompt = null;
         _lock.Release();
         SetTyping(false);
         _window.Closed();

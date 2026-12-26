@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenRH.API.Overlay;
+using OpenRH.Overlay.Game;
 using UnityEngine;
 
 namespace OpenRH.Overlay.Ui;
@@ -73,8 +74,9 @@ internal sealed class Row
                 break;
             case RhKeyBind key:
                 Text = key.Label;
-                ValueText = key.Get();
-                CanReset = key.Default is not null && key.Default != ValueText;
+                var name = key.Get();
+                ValueText = Keys.Label(name);
+                CanReset = key.Default is not null && key.Default != name;
                 break;
             case RhList list:
                 Items = list.Rows();

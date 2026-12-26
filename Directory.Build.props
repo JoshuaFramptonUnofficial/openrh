@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <OpenRHVersion>0.2.1</OpenRHVersion>
+    <OpenRHVersion>0.3.0</OpenRHVersion>
     <Version>$(OpenRHVersion)</Version>
     <AssemblyVersion>$(OpenRHVersion).0</AssemblyVersion>
     <FileVersion>$(OpenRHVersion).0</FileVersion>

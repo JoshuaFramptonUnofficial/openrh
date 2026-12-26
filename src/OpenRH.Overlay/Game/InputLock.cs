@@ -38,6 +38,7 @@ internal sealed class InputLock
             // The cursor goes first and is restored last: its state depends on the other parts.
             Create("cursor", () => new CursorPart());
             Create("menu clicks", () => new ClickGuardPart());
+            Create("main menu", () => new MainMenuPart());
             Create("input context", () => new ContextPart(this));
             Create("game keys", () => new KeysPart());
             Create("looking around", () => new LookPart());
@@ -290,6 +291,28 @@ internal sealed class InputLock
                 _ours = false;
                 Il2Cpp.WotWInput.SetMultiplayerMenuBlocked(false);
             }
+        }
+    }
+
+    /// <summary>The main menu reads the keyboard and gamepad itself and only listens to its own lock.</summary>
+    private sealed class MainMenuPart : IPart
+    {
+        // Runs on a little after closing, so the key that closed the overlay does not reach the menu.
+        private const float Seconds = 0.25f;
+
+        public void Hold() => Maintain();
+
+        public void Maintain()
+        {
+            var menu = Il2CppWotW.MainMenu.WotWMainMenu.Current;
+            if (menu != null)
+            {
+                menu.lockInputUntil = Math.Max(menu.lockInputUntil, Time.unscaledTime + Seconds);
+            }
+        }
+
+        public void Release()
+        {
         }
     }
 

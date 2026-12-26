@@ -10,7 +10,7 @@ namespace OpenRH.Overlay.Ui;
 /// Draws the pages. Every clickable thing is identified by its control instead of by IMGUI's running
 /// control numbers, so rows may appear and disappear at any time.
 /// </summary>
-internal sealed class OverlayWindow
+internal sealed partial class OverlayWindow
 {
     private const string SearchControl = "openrh.overlay.search";
     private const int MaxSearchLength = 40;
@@ -55,6 +55,9 @@ internal sealed class OverlayWindow
     public float TextSize { get; set; } = 1f;
     public string KeyName { get; set; } = string.Empty;
     public bool SearchFocused { get; private set; }
+
+    /// <summary>What the player holds while choosing a key, such as "Ctrl + ...", or empty.</summary>
+    public string HeldKeys { get; set; } = string.Empty;
 
     /// <summary>The key setting that is waiting for a key press.</summary>
     public RhKeyBind? Capturing { get; private set; }
@@ -363,7 +366,11 @@ internal sealed class OverlayWindow
         }
 
         var inner = Inset(area, _draw.Px(Theme.Pad));
-        var hint = Capturing is not null ? "Press the new key. Esc keeps the old one." : $"{KeyName} or Esc closes this. The game keeps running.";
+        var hint = Capturing is { } control
+            ? control.AllowsCombination
+                ? "Press the new key, alone or together with Ctrl, Shift or Alt. Esc keeps the old one."
+                : "Press the new key. Esc keeps the old one."
+            : $"{KeyName} or Esc closes this. The game keeps running.";
         _draw.Text(inner, hint, Type.Help, Theme.TextMuted, TextAnchor.MiddleLeft);
         _draw.Text(inner, $"OpenRH {OpenRhVersion.CurrentString}", Type.Help, Theme.TextMuted, TextAnchor.MiddleRight);
     }
@@ -790,7 +797,7 @@ internal sealed class OverlayWindow
     private void DrawKeyBind(Row row, RhKeyBind key, Rect area)
     {
         var capturing = Capturing == key;
-        var text = capturing ? "Press a key" : row.ValueText;
+        var text = !capturing ? row.ValueText : HeldKeys.Length > 0 ? HeldKeys : "Press a key";
         var width = MathF.Max(_draw.Px(Theme.ButtonMinWidth), _draw.Width(text, Type.Label) + _draw.Px(Theme.ButtonPad) * 2f);
         var button = new Rect(area.xMax - width, area.y, width, area.height);
         if (Button(button, text, key, 0, row.Enabled))

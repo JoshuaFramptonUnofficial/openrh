@@ -13,13 +13,13 @@ OpenRH separates the **public mod API** from the **underlying loader runtime** s
 
 ## In-Game Overlay
 
-Press **Insert** in the game to open the overlay, and Insert or Esc to close it. The key can be changed on the overlay's *OpenRH* page. While it is open the game keeps running but does not react to the mouse or keyboard.
+At the first start, OpenRH asks in the main menu which key opens the overlay: one key, or a key together with Ctrl, Shift or Alt. Skipping the question with Esc keeps **Insert**. The same key or Esc closes the overlay, and its *OpenRH* page changes the key at any time. While it is open the game keeps running but does not react to the mouse or keyboard.
 
 - **Mods**: which mods are running, and what is switched off and why.
 - **Mod options**: the switches of the `.wotwmod` mods that are turned on. The game only allows changes in the main menu.
 - **Loading screens**: show your own PNG or JPG pictures from `UserData/OpenRH/LoadingScreens/`, or those a mod ships.
 - **Sounds**: pick a sound set that a mod ships, or put your own WAV, OGG or MP3 files in `UserData/OpenRH/Sounds/`, named like the game sounds they replace.
-- **OpenRH**: overlay key, text size, versions and the logs folder.
+- **OpenRH**: overlay key (it warns about keys that the game, other mods, Steam or ReShade use), text size, versions and the logs folder.
 
 Mods can add their own pages; see [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md#settings-and-overlay-pages).
 

@@ -89,6 +89,18 @@ public sealed class RhOverlayPage
     public RhOverlayPage KeyBind(string label, RhSetting<string> setting, string? help = null) =>
         Add(new RhKeyBind(label, () => setting.Value, v => setting.Value = v) { Help = help ?? setting.Description, Default = setting.DefaultValue });
 
+    /// <summary>
+    /// Like <see cref="KeyBind"/>, but the player may add Ctrl, Shift and Alt. The value may then be
+    /// <c>"Ctrl+Insert"</c>; read it with <see cref="RhKeyCombo.TryParse"/>.
+    /// </summary>
+    public RhOverlayPage KeyCombination(string label, RhSetting<string> setting, string? help = null) =>
+        Add(new RhKeyBind(label, () => setting.Value, v => setting.Value = v)
+        {
+            Help = help ?? setting.Description,
+            Default = setting.DefaultValue,
+            AllowsCombination = true
+        });
+
     /// <summary>Rows that come and go, each with its own buttons, for example the vehicles that are spawned now.</summary>
     public RhOverlayPage List(Func<IReadOnlyList<RhListRow>> rows, string emptyText) => Add(new RhList(rows, emptyText));
 
@@ -205,6 +217,9 @@ public sealed class RhKeyBind : RhControl
 
     /// <summary>Key the renderer offers as reset, or null when there is none.</summary>
     public string? Default { get; init; }
+
+    /// <summary>True when the value may be a combination such as "Ctrl+Insert".</summary>
+    public bool AllowsCombination { get; init; }
 }
 
 public sealed class RhList : RhControl
