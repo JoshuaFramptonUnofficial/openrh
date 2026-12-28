@@ -11,6 +11,7 @@ using OpenRH.API.Game;
 using OpenRH.API.Overlay;
 using OpenRH.API.Patching;
 using OpenRH.API.Settings;
+using OpenRH.Core.StartWindow;
 
 namespace OpenRH.Core;
 
@@ -54,11 +55,16 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 {
     private const string CoreModuleId = "openrh.core";
 
+    // Kept with the overlay's settings, where its page shows it. The overlay loads too late to read it for us.
+    private const string OverlayModuleId = "openrh.overlay";
+    private const string PleaseWaitKey = "PleaseWaitWindow";
+
     private MelonRhLogger _logger = null!;
     private OpenRhConfig _config = null!;
     private OpenRhContext _context = null!;
     private OpenRhModuleLoader _moduleLoader = null!;
     private MelonSettingsStore _settings = null!;
+    private StartWatcher? _startWatcher;
     private string _openRhRoot = string.Empty;
     private string _startedAtUtc = string.Empty;
     private string? _coreDllSha256;
@@ -120,6 +126,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         var components = new Il2CppComponentRegistry();
         var assets = new UnityAssetLoader(Path.Combine(openRhModsDir, "Assets"));
         _settings = new MelonSettingsStore(userDataDir, _logger);
+        BeginStartWatcher(activeModIds.Count > 0);
 
         _context = new OpenRhContext(gameInfo, patches, events, components, assets, _settings, new RhOverlayRegistry());
         _moduleLoader = new OpenRhModuleLoader(_context, _logger);
@@ -134,6 +141,24 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
         // Replace the previous session's report now, so a crash during startup is not reported with old results.
         FlushSessionReport();
+    }
+
+    // Here, because this is after a possible rebuild of the game's assemblies, which has nothing to do
+    // with mods, and some seconds before the game starts to unpack and load them.
+    private void BeginStartWatcher(bool hasActiveMods)
+    {
+        try
+        {
+            if (_settings.GetOrCreate(OverlayModuleId, PleaseWaitKey, true, "Shows a small window while mods are unpacked or loaded at the start.")
+                && Path.GetDirectoryName(Path.GetDirectoryName(WotWProfileParser.GetDefaultProfilePath())) is { } gameDataDir)
+            {
+                _startWatcher = StartWatcher.Begin(gameDataDir, hasActiveMods, _logger);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn($"The please wait window is not available: {ex.Message}");
+        }
     }
 
     public override void OnApplicationStarted()
@@ -167,6 +192,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         var dispatch = _moduleLoader.Dispatcher;
         MelonEvents.OnUpdate.Subscribe(() =>
         {
+            _startWatcher?.Frame();
             dispatch.Update();
             _settings.FlushDue();
         });
@@ -176,6 +202,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
         MelonEvents.OnSceneWasLoaded.Subscribe((buildIndex, sceneName) =>
         {
+            _startWatcher?.SceneLoaded();
             _context.Events.Publish(new SceneLoadedEvent(buildIndex, sceneName ?? string.Empty));
             dispatch.SceneLoaded(buildIndex, sceneName ?? string.Empty);
 
@@ -194,6 +221,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
         MelonEvents.OnApplicationQuit.Subscribe(() =>
         {
+            _startWatcher?.Stop();
             _moduleLoader.NotifyShutdown();
             _settings.FlushAll();
             FlushSessionReport();

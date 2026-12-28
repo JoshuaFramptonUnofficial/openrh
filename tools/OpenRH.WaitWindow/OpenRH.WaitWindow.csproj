@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- The window's own source, because OpenRH.Core needs MelonLoader next to it. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\OpenRH.Core\StartWindow\*.cs" LinkBase="StartWindow" />
+    <ProjectReference Include="..\..\src\OpenRH.API\OpenRH.API.csproj" />
+  </ItemGroup>
+</Project>

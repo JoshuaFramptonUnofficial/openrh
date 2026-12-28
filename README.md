@@ -19,11 +19,22 @@ At the first start, OpenRH asks in the main menu which key opens the overlay: on
 - **Mod options**: the switches of the `.wotwmod` mods that are turned on. The game only allows changes in the main menu.
 - **Loading screens**: show your own PNG or JPG pictures from `UserData/OpenRH/LoadingScreens/`, or those a mod ships.
 - **Sounds**: pick a sound set that a mod ships, or put your own WAV, OGG or MP3 files in `UserData/OpenRH/Sounds/`, named like the game sounds they replace.
-- **OpenRH**: overlay key (it warns about keys that the game, other mods, Steam or ReShade use), text size, versions and the logs folder.
+- **OpenRH**: overlay key (it warns about keys that the game, other mods, Steam or ReShade use), text size, the please wait window, versions and the logs folder.
 
 The overlay also protects the game from one kind of `.wotwmod` that crashes it: a mod that points at effects in the game's own files by their number, after a game update has moved those numbers. Such a mod is marked as unusable, with the reason in the game's Mods menu, and is neither loaded nor switched on. Mods that fail in other ways can still close the game; the game then switches them off itself.
 
 Mods can add their own pages; see the guide [Settings and overlay pages](docs/settings-and-pages.md).
+
+## Please Wait Window
+
+With a big `.wotwmod`, the game does not respond for a minute or longer while it starts, and Windows may offer to close it. After two seconds without a frame, OpenRH shows a small window that says what is going on. It shows a percentage only while the game unpacks a new version of a mod and the size is known, never takes the keyboard, and closes at the game's first frame. The overlay's *OpenRH* page switches it off (`PleaseWaitWindow` in `UserData/OpenRH/openrh.overlay.cfg`).
+
+To see it without the game (`pictures` puts nothing on the screen and saves a PNG of each state):
+
+```bash
+dotnet run --project tools/OpenRH.WaitWindow -c Release -- demo
+dotnet run --project tools/OpenRH.WaitWindow -c Release -- pictures <folder>
+```
 
 ## Making a mod
 
