@@ -72,6 +72,10 @@ public sealed class MyMod : OpenRhModule
 
 `OpenRhModule` has more methods to override: `OnGameReady`, `OnUpdate`, `OnFixedUpdate`, `OnLateUpdate`, `OnGui`, `OnSceneLoaded`, `OnSceneUnloaded` and `OnShutdown`. The [API reference](api-reference.md) says when each one runs.
 
+## When OpenRH is updated
+
+Your project uses the OpenRH in your game folder. When Redline updates it, the next `dotnet build` can already use what is new, and [What's new](whats-new.md) says what that is. You only need a new SDK for newer examples and guides.
+
 ## Next
 
 [Settings and overlay pages](settings-and-pages.md) gives your mod something to set, and [Changing the game](changing-the-game.md) lets it do something.

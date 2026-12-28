@@ -12,7 +12,7 @@
 | --- | --- |
 | The mod is not on the page *Mods* | The DLL is not in `Mods/OpenRH/`, or no class in it has `OpenRhModule` above it |
 | `Dormant` | The `.wotwmod` it belongs to is switched off |
-| `IncompatibleVersion` | It was built for a newer OpenRH. Update OpenRH, or see below |
+| `IncompatibleVersion` | It was built with a newer OpenRH. Update OpenRH, or see below |
 | `Error` | `OnInitialize` failed. The log has the details |
 | `DisabledMissingType`, `DisabledMissingMethod` | The game has no such class or method (any more). See [After a game update](after-a-game-update.md) |
 | `DisabledAmbiguousMethod` | Several methods have that name. Add `ParameterTypeNames` |
@@ -22,7 +22,7 @@
 
 ## An older OpenRH
 
-A mod asks for at least the version of OpenRH its SDK belongs to; `RequiresOpenRhAttribute` holds the number and OpenRH compares it with `OpenRhVersion`. If you use nothing new, you can state an older one in the `.csproj`, and then please try it there:
+A mod asks for at least the version of OpenRH it was built with, normally the one you have installed; `RequiresOpenRhAttribute` holds the number and OpenRH compares it with `OpenRhVersion`. If you use nothing new, you can state an older one in the `.csproj`, and then please try it there:
 
 ```xml
 <MinimumOpenRh>0.3.0</MinimumOpenRh>

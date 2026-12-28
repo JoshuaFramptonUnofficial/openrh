@@ -74,7 +74,7 @@ def build_like_a_modder(zip_path: Path, game_dir: Path) -> None:
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("OPENRH_")}
 
         def build(project: Path) -> tuple[Path, subprocess.CompletedProcess]:
-            cmd = ["dotnet", "build", "-t:Zip", f"-p:GameDir={game_dir}", "-warnaserror", "-nodeReuse:false"]
+            cmd = ["dotnet", "build", "-t:Zip", f"-p:GameDir={game_dir}", "-p:UseInstalledOpenRh=false", "-warnaserror", "-nodeReuse:false"]
             return project, subprocess.run(cmd, cwd=project.parent, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
 
         with ThreadPoolExecutor(3) as pool:

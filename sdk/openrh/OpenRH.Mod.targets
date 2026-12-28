@@ -8,7 +8,8 @@
 
   Options, in your project or as -p:Name=Value:
     GameDir          the game folder, when it is not found through Steam (or set OPENRH_GAME_DIR)
-    MinimumOpenRh    the oldest OpenRH your mod works with (default: the one this SDK belongs to)
+    MinimumOpenRh    the oldest OpenRH your mod works with (default: the one it is built with)
+    UseInstalledOpenRh=false   build with the OpenRH.API in this folder instead of the installed one
 -->
 <Project>
   <PropertyGroup>
@@ -28,14 +29,6 @@
     <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
   </PropertyGroup>
 
-  <!-- OpenRH's own files. Inside OpenRH's source they are built first; the SDK package brings them along. -->
-  <PropertyGroup>
-    <OpenRhLibDir>$(MSBuildThisFileDirectory)lib\</OpenRhLibDir>
-    <OpenRhLibDir Condition="!Exists('$(OpenRhLibDir)OpenRH.API.dll')">$(MSBuildThisFileDirectory)..\..\src\OpenRH.API\bin\Release\net6.0\</OpenRhLibDir>
-    <OpenRhCheckDll>$(MSBuildThisFileDirectory)check\OpenRH.Preflight.dll</OpenRhCheckDll>
-    <OpenRhCheckDll Condition="!Exists('$(OpenRhCheckDll)')">$(MSBuildThisFileDirectory)..\..\tools\OpenRH.Preflight\bin\Release\net6.0\OpenRH.Preflight.dll</OpenRhCheckDll>
-  </PropertyGroup>
-
   <!-- The game folder: what you state, or the Steam library that has the game. -->
   <PropertyGroup Condition="'$(GameDir)' == ''">
     <GameDir>$(OPENRH_GAME_DIR)</GameDir>
@@ -51,6 +44,18 @@
     <_LoaderLibs>$(GameDir)\MelonLoader\net6</_LoaderLibs>
     <HasGameCode>false</HasGameCode>
     <HasGameCode Condition="'$(GameDir)' != '' and Exists('$(_GameCode)\Assembly-CSharp.dll')">true</HasGameCode>
+  </PropertyGroup>
+
+  <!-- OpenRH.API of the installed OpenRH, so your mod can use what a newer one brings without a new SDK.
+       Without the game, or with an OpenRH from before the SDK, the copy in this folder. Inside OpenRH's own
+       source there is no such copy, and what was just built is used. -->
+  <PropertyGroup>
+    <OpenRhLibDir>$(MSBuildThisFileDirectory)lib\</OpenRhLibDir>
+    <_IsPackage>$([System.IO.File]::Exists('$(OpenRhLibDir)OpenRH.API.dll'))</_IsPackage>
+    <OpenRhLibDir Condition="'$(_IsPackage)' != 'true'">$(MSBuildThisFileDirectory)..\..\src\OpenRH.API\bin\Release\net6.0\</OpenRhLibDir>
+    <OpenRhLibDir Condition="'$(_IsPackage)' == 'true' and '$(UseInstalledOpenRh)' != 'false' and Exists('$(GameDir)\UserLibs\OpenRH.API.dll') and Exists('$(GameDir)\UserLibs\OpenRH.API.xml')">$(GameDir)\UserLibs\</OpenRhLibDir>
+    <OpenRhCheckDir>$(MSBuildThisFileDirectory)check\</OpenRhCheckDir>
+    <OpenRhCheckDir Condition="'$(_IsPackage)' != 'true'">$(MSBuildThisFileDirectory)..\..\tools\OpenRH.Preflight\bin\Release\net6.0\</OpenRhCheckDir>
   </PropertyGroup>
 
   <ItemGroup>
@@ -97,7 +102,13 @@ internal static class ModInfo
 
   <!-- Looks every patch up in the game's classes without starting the game. -->
   <Target Name="CheckPatches" AfterTargets="Build" Condition="'$(HasGameCode)' == 'true' and '$(DesignTimeBuild)' != 'true'">
-    <Exec Command="dotnet &quot;$(OpenRhCheckDll)&quot; &quot;$(_GameCode)&quot; &quot;$(TargetPath)&quot; --allow-no-patches" StandardOutputImportance="high" IgnoreExitCode="true">
+    <!-- The check has to know the same OpenRH as the mod. -->
+    <ItemGroup>
+      <_CheckFile Include="$(OpenRhCheckDir)*.dll;$(OpenRhCheckDir)*.json" Exclude="$(OpenRhCheckDir)OpenRH.API.dll" />
+      <_CheckFile Include="$(OpenRhLibDir)OpenRH.API.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_CheckFile)" DestinationFolder="$(IntermediateOutputPath)check" SkipUnchangedFiles="true" />
+    <Exec Command="dotnet &quot;$(IntermediateOutputPath)check\OpenRH.Preflight.dll&quot; &quot;$(_GameCode)&quot; &quot;$(TargetPath)&quot; --allow-no-patches" StandardOutputImportance="high" IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="_CheckExit" />
     </Exec>
     <Error Condition="'$(_CheckExit)' != '0'" Text="A patch does not fit this version of the game. The line with FAIL says which and why." />
