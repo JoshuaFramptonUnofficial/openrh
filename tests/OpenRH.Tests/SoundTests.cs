@@ -316,6 +316,9 @@ public sealed class SoundTests : IDisposable
             Refresh();
         }
 
+        /// <summary>What is heard when a copy the swap does not know, such as the main menu's, is played once.</summary>
+        public FakeClip PlayCopy(FakeClip copy) => _merged.GetValueOrDefault(copy.Name) ?? copy;
+
         public void Refresh()
         {
             for (var i = _undo.Count - 1; i >= 0; i--)
@@ -391,6 +394,29 @@ public sealed class SoundTests : IDisposable
         // The game undoes and repeats everything when another mod changes something.
         _game.Refresh();
         Assert.All(new[] { prefab, during, duringB }, o => Assert.Same(horn, o.Clip));
+    }
+
+    [Fact]
+    public void Switching_IsAlsoHeardWhereTheGameKeepsItsOwnCopy()
+    {
+        var (hover, click) = (new FakeClip("Hover"), new FakeClip("Click"));
+        var button = (Hover: _game.Add(hover), Click: _game.Add(click));
+        var ledger = new SoundLedger<FakeClip>(_game);
+        Assert.False(ledger.HasGiven);
+
+        // The menu opened before the set was on ...
+        var wanted = Want(1, "Hover=a/my_hover.wav", "Click=a/Click.wav");
+        Switch(ledger, wanted);
+        Assert.True(ledger.HasGiven);
+        Assert.Same(_clips[wanted["Hover"]], _game.PlayCopy(hover));
+        Assert.Same(_clips[wanted["Click"]], _game.PlayCopy(click));
+
+        // ... or while it was on, and then it went off.
+        var copies = (Hover: button.Hover.Clip, Click: button.Click.Clip);
+        Switch(ledger, Want(1));
+        Assert.Same(hover, _game.PlayCopy(copies.Hover));
+        Assert.Same(click, _game.PlayCopy(copies.Click));
+        Assert.Same(hover, _game.PlayCopy(hover));
     }
 
     [Fact]

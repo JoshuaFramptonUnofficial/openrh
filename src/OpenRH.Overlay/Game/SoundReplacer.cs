@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Il2CppInterop.Runtime;
 using Il2CppWotW.Mods;
 using OpenRH.API.Diagnostics;
+using OpenRH.API.Patching;
 using OpenRH.Overlay.Logic;
 using UnityEngine;
 
@@ -18,6 +19,7 @@ internal sealed class SoundReplacer
     private const double SecondLookSeconds = 10;
 
     private readonly IRhLogger _logger;
+    private readonly RhFaultGuard _oneShots;
     private readonly SoundLoader _loader;
     private readonly SwappedSounds _game = new();
     private readonly SoundLedger<AudioClip> _ledger;
@@ -36,7 +38,12 @@ internal sealed class SoundReplacer
         _logger = logger;
         _loader = new SoundLoader(logger);
         _ledger = new SoundLedger<AudioClip>(_game);
+        _oneShots = new RhFaultGuard("one-off sounds", onTrip: logger.Error);
+        Active = this;
     }
+
+    /// <summary>For the patch below.</summary>
+    public static SoundReplacer? Active { get; private set; }
 
     private static double Now => Environment.TickCount64 / 1000.0;
 
@@ -100,6 +107,20 @@ internal sealed class SoundReplacer
             _nextCleanup = Now + 10;
             UnloadUnused();
         }
+    }
+
+    /// <summary>What to play when the game is about to play this clip once.</summary>
+    public AudioClip OneShot(AudioSource source, AudioClip clip)
+    {
+        // The preview plays exactly the file the player picked, also one that is not in use.
+        if (!_ledger.HasGiven || _oneShots.IsTripped || clip == null || (_speaker != null && source.Pointer == _speaker.Pointer))
+        {
+            return clip!;
+        }
+
+        var result = clip;
+        _oneShots.Run(() => result = SwappedSounds.Resolve(clip));
+        return result;
     }
 
     public bool IsPlaying(string path) =>
@@ -260,6 +281,10 @@ internal sealed class SwappedSounds : ISoundGame<AudioClip>
         return found;
     }
 
+    /// <summary>The clip the game plays instead of this one; without a replacement the clip itself.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static AudioClip Resolve(AudioClip clip) => SoundSwap.Resolve(clip) is { } found && found != null ? found : clip;
+
     /// <summary>True once after another mod has changed its replacements.</summary>
     public bool OthersChanged()
     {
@@ -298,6 +323,26 @@ internal sealed class SwappedSounds : ISoundGame<AudioClip>
         }
 
         return loops;
+    }
+}
+
+/// <summary>
+/// The game swaps clips only in fields that Unity saves. Some of its classes keep a copy in a private field, the
+/// main menu for example its hover and click sound (WotWMainMenu.hoverClip and clickClip, taken from an old button
+/// when the menu opens), and go on playing the old clip. Such copies are played as one-shots, so they are swapped here.
+/// The method without a volume calls this one.
+/// </summary>
+[RhSafePatch("openrh.overlay.one-shot-sounds", "UnityEngine.AudioSource", "PlayOneShot", 27720280,
+    ParameterTypeNames = new[] { "AudioClip", "Single" },
+    Description = "Plays replaced sounds also where the game keeps its own copy of the old one, as in the main menu.")]
+internal static class OneShotPatch
+{
+    internal static void Prefix(AudioSource __instance, ref AudioClip clip)
+    {
+        if (SoundReplacer.Active is { } sounds)
+        {
+            clip = sounds.OneShot(__instance, clip);
+        }
     }
 }
 

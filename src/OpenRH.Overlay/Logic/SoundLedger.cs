@@ -85,6 +85,9 @@ internal sealed class SoundLedger<TClip>
     /// <summary>False once the game has the clip: any object may refer to it until the game closes.</summary>
     public bool MayUnload(SoundCopy copy) => !_given.ContainsKey(copy);
 
+    /// <summary>True once the game has had any clip of ours.</summary>
+    public bool HasGiven => _given.Count > 0;
+
     /// <summary>How many game clips are replaced.</summary>
     public int Count => _active.Count;
 
