@@ -44,9 +44,8 @@ public sealed class OpenRhModuleAttribute : Attribute
 }
 
 /// <summary>
-/// Base class for pure OpenRH code modules. Mods may inherit this class to stay
-/// completely decoupled from the underlying loader runtime, or access
-/// <see cref="OpenRhRuntime.Current"/> directly from a standard MelonMod.
+/// The start of every mod: inherit from it and override what you need. A mod that uses the loader
+/// directly can reach OpenRH through <see cref="OpenRhRuntime.Current"/> instead.
 /// </summary>
 public abstract class OpenRhModule
 {
@@ -81,7 +80,7 @@ public abstract class OpenRhModule
 }
 
 /// <summary>
-/// Services exposed by OpenRH to loaded modules.
+/// Everything OpenRH offers your mod. You get it in <see cref="OpenRhModule.OnInitialize"/>.
 /// </summary>
 public interface IRhContext
 {

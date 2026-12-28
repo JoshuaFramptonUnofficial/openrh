@@ -1,9 +1,9 @@
 namespace OpenRH.API.Diagnostics;
 
 /// <summary>
-/// Runtime circuit breaker for tight per-frame / per-tick hooks (inspired by Ztmy Loader's
-/// per-subsystem self-disabling fault isolation). Trips after consecutive failures so one
-/// misbehaving feature disables itself cleanly without spamming logs or harming other mods.
+/// Runs code that comes every frame and gives up after several errors in a row, so a broken part of a
+/// mod does not fill the log or slow the game. OpenRH does this for the callbacks of your module;
+/// use it yourself inside patches. The idea comes from Ztmy Loader.
 /// </summary>
 public sealed class RhFaultGuard
 {

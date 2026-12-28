@@ -23,7 +23,20 @@ At the first start, OpenRH asks in the main menu which key opens the overlay: on
 
 The overlay also protects the game from one kind of `.wotwmod` that crashes it: a mod that points at effects in the game's own files by their number, after a game update has moved those numbers. Such a mod is marked as unusable, with the reason in the game's Mods menu, and is neither loaded nor switched on. Mods that fail in other ways can still close the game; the game then switches them off itself.
 
-Mods can add their own pages; see [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md#settings-and-overlay-pages).
+Mods can add their own pages; see the guide [Settings and overlay pages](docs/settings-and-pages.md).
+
+## Making a mod
+
+The guides are in [`docs/`](docs/README.md). `sdk/` is the starter project with three examples; `python -I packaging/build_sdk.py` packs it for modders, together with the API, its descriptions, the patch check and the guides.
+
+Everything public in `OpenRH.API` is a promise to modders, so a build stops when
+
+- a public type or member has no description (compiler error),
+- a guide shows code that is not in the source, or a new part of the API is in no guide (`packaging/docs.py --check`),
+- something was changed or removed without a line in [What's new](docs/whats-new.md), or without having been marked `[Obsolete]` for a version (the same check, against `docs/released-api.txt`),
+- the starter project or an example does not build from the unpacked SDK (`packaging/build_sdk.py`).
+
+After a change to the API, run `python -I packaging/docs.py`: it fills in the samples and the API reference.
 
 ## Building
 
@@ -39,7 +52,10 @@ dotnet test OpenRH.sln -c Release
 # 3. Assemble the Redline-ready Overlay ZIP
 python packaging/build_overlay.py --build
 
-# 4. Toggle OpenRH on/off for vanilla launches (game must be closed)
+# 4. For a release: tests, guides, SDK and package in one go
+python -I packaging/release.py
+
+# 5. Toggle OpenRH on/off for vanilla launches (game must be closed)
 powershell -ExecutionPolicy Bypass -File packaging/openrh-toggle.ps1 status
 powershell -ExecutionPolicy Bypass -File packaging/openrh-toggle.ps1 off
 powershell -ExecutionPolicy Bypass -File packaging/openrh-toggle.ps1 on

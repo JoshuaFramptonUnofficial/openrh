@@ -1,7 +1,7 @@
 namespace OpenRH.API.Assets;
 
 /// <summary>
-/// Runtime AssetBundle and mod-local asset path loader.
+/// Finds the files your mod ships and loads Unity asset bundles.
 /// </summary>
 public interface IRhAssetLoader
 {

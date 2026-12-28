@@ -93,6 +93,10 @@ def main() -> int:
     version = json.loads(LOCK_PATH.read_text(encoding="utf-8"))["openrhVersion"]
     run(["dotnet", "build", "tools/OpenRH.Preflight", "-c", "Release", "--nologo", "-v", "quiet"])
 
+    # Guides that are out of step with the code are not packed. The samples in them are compiled first.
+    run(["dotnet", "build", "tools/GuideSamples", f"-p:GameDir={args.game_dir}", "--nologo", "-v", "quiet"])
+    run([sys.executable, "-X", "utf8", "-I", "packaging/docs.py", "--check"])
+
     files: dict[str, Path] = {}
     collect(files)
     check_contents(files)

@@ -1,0 +1,10 @@
+<!-- The code in the guides that is not from an example. It is compiled so the guides cannot show code that does not work. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ModId>openrh.guide-samples</ModId>
+    <ModName>Guide samples</ModName>
+    <ModVersion>1.0.0</ModVersion>
+    <ModAuthor>OpenRH</ModAuthor>
+  </PropertyGroup>
+  <Import Project="../../sdk/openrh/OpenRH.Mod.targets" />
+</Project>

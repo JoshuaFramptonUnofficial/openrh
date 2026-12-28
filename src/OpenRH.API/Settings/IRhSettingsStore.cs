@@ -1,7 +1,7 @@
 namespace OpenRH.API.Settings;
 
 /// <summary>
-/// Persistent per-module settings backed by UserData/OpenRH/.
+/// Saves the settings of each module in <c>UserData/OpenRH/</c>.
 /// </summary>
 public interface IRhSettingsStore
 {

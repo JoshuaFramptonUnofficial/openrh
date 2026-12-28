@@ -4,6 +4,10 @@ namespace OpenRH.API.Overlay;
 /// A key, alone or together with Ctrl, Shift and Alt (left or right). Written as <c>"Insert"</c> or
 /// <c>"Ctrl+Shift+Insert"</c>; <see cref="Key"/> is a Unity Input System key name.
 /// </summary>
+/// <param name="Key">The key, such as <c>Insert</c>.</param>
+/// <param name="Ctrl">Ctrl is held too.</param>
+/// <param name="Shift">Shift is held too.</param>
+/// <param name="Alt">Alt is held too.</param>
 public sealed record RhKeyCombo(string Key, bool Ctrl = false, bool Shift = false, bool Alt = false)
 {
     /// <summary>True when Ctrl, Shift or Alt belongs to it.</summary>

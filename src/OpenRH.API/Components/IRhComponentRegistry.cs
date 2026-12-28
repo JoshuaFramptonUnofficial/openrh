@@ -1,7 +1,7 @@
 namespace OpenRH.API.Components;
 
 /// <summary>
-/// Registers managed MonoBehaviour / custom component types into IL2CPP safely.
+/// Makes components you wrote yourself (MonoBehaviour) known to the game.
 /// </summary>
 public interface IRhComponentRegistry
 {

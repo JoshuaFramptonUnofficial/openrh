@@ -1,0 +1,27 @@
+# Public types that are for OpenRH's own parts and tools. No guide explains them, and the API
+# reference lists them at the end. Everything else public must be named in a guide (packaging/docs.py checks).
+GameTypeResolver
+IRhOverlayRenderer
+IRhPatchConfig
+ISafePatchEngine
+ModuleSummary
+OpenRhSessionReport
+PatchSignatureValidator
+RhButton
+RhChoice
+RhControl
+RhEventBus
+RhKeyBind
+RhList
+RhNoLoadedMods
+RhOverlayRegistry
+RhPicture
+RhSection
+RhSlider
+RhText
+RhToggle
+SafeAssetPath
+SafePatchCoordinator
+SafePatchSummary
+SteamManifestParser
+WotWProfileParser
