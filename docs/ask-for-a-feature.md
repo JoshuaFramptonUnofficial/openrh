@@ -1,6 +1,6 @@
 # Ask for a feature
 
-OpenRH grows with what mods need. If something is missing, ask: open Redline's page **OpenRH** and choose **Ask for a feature**. It goes to the people who make OpenRH, and you get their answer in Redline.
+OpenRH grows with what mods need. If something is missing, ask: open Redline's page **OpenRH**, go to **Guide** and press **Ask for a feature**. It goes to the people who make OpenRH, and you get their answer in Redline.
 
 ## What helps
 
