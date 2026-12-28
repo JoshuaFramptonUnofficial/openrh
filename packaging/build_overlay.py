@@ -286,6 +286,8 @@ def assemble_overlay_tree(
         d.mkdir(parents=True, exist_ok=True)
 
     shutil.copy2(api_dll, userlibs_dir / "OpenRH.API.dll")
+    # The descriptions a modder's editor shows.
+    shutil.copy2(api_dll.with_suffix(".xml"), userlibs_dir / "OpenRH.API.xml")
     shutil.copy2(core_dll, plugins_dir / "OpenRH.Core.dll")
     if overlay_dll is not None:
         shutil.copy2(overlay_dll, mods_openrh_dir / "OpenRH.Overlay.dll")

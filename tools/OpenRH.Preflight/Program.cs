@@ -7,11 +7,16 @@ using OpenRH.API.Patching;
 var libDirs = new List<string>();
 args = args.Where(a => !string.IsNullOrWhiteSpace(a)).ToArray();
 var positional = new List<string>();
+var allowNoPatches = false;
 for (var i = 0; i < args.Length; i++)
 {
     if (args[i] == "--lib" && i + 1 < args.Length)
     {
         libDirs.Add(Path.GetFullPath(args[++i]));
+    }
+    else if (args[i] == "--allow-no-patches")
+    {
+        allowNoPatches = true;
     }
     else
     {
@@ -21,7 +26,7 @@ for (var i = 0; i < args.Length; i++)
 
 if (positional.Count < 2 || !Directory.Exists(positional[0]) || positional.Skip(1).Any(p => !File.Exists(p)))
 {
-    Console.Error.WriteLine("Usage: OpenRH.Preflight <interop-dir> <module.dll> [<module.dll>...] [--lib <dir>]");
+    Console.Error.WriteLine("Usage: OpenRH.Preflight <interop-dir> <module.dll> [<module.dll>...] [--lib <dir>] [--allow-no-patches]");
     return 2;
 }
 
@@ -93,6 +98,12 @@ foreach (var modulePath in positional.Skip(1))
             failed = true;
             Console.WriteLine($"  FAIL  {result.Id}  {result.State}: {result.Reason}");
         }
+    }
+
+    if (coordinator.Results.Count == 0 && allowNoPatches)
+    {
+        Console.WriteLine("  OK    changes no game method.");
+        continue;
     }
 
     if (coordinator.Results.Count == 0)

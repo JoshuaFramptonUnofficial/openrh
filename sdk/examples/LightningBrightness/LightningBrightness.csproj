@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ModId>example.lightning</ModId>
+    <ModName>Example: lightning brightness</ModName>
+    <ModVersion>1.0.0</ModVersion>
+    <ModAuthor>OpenRH</ModAuthor>
+  </PropertyGroup>
+
+  <Import Project="$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildThisFileDirectory), 'openrh/OpenRH.Mod.targets'))/openrh/OpenRH.Mod.targets" />
+</Project>

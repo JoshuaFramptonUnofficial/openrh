@@ -1,0 +1,9 @@
+{
+  "replace": [
+    {
+      "clip": "Hover",
+      "with": "my_hover",
+      "gainDb": -3
+    }
+  ]
+}

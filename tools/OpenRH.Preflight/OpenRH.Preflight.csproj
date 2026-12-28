@@ -3,6 +3,8 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net6.0</TargetFramework>
     <IsPackable>false</IsPackable>
+    <!-- Modders run it with whichever .NET they have. -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <ItemGroup>

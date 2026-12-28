@@ -1,0 +1,135 @@
+<!--
+  Builds an OpenRH mod. Your project only states its id, name, version and author, and imports this file.
+  To update to a newer OpenRH SDK, replace the whole "openrh" folder this file is in.
+
+  dotnet build                builds the mod and checks its patches against your game
+  dotnet build -t:Install     also puts it into the game folder (close the game first)
+  dotnet build -t:Zip         also makes the ZIP for players and for Redline
+
+  Options, in your project or as -p:Name=Value:
+    GameDir          the game folder, when it is not found through Steam (or set OPENRH_GAME_DIR)
+    MinimumOpenRh    the oldest OpenRH your mod works with (default: the one this SDK belongs to)
+-->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <LangVersion Condition="'$(LangVersion)' == ''">12.0</LangVersion>
+    <Nullable Condition="'$(Nullable)' == ''">enable</Nullable>
+    <ImplicitUsings Condition="'$(ImplicitUsings)' == ''">enable</ImplicitUsings>
+    <Configuration Condition="'$(Configuration)' == '' or '$(Configuration)' == 'Debug'">Release</Configuration>
+    <Version>$(ModVersion)</Version>
+    <Authors>$(ModAuthor)</Authors>
+    <Optimize>true</Optimize>
+    <DebugType>embedded</DebugType>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <!-- Keeps your own folder names out of the DLL you give to others. -->
+    <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
+  </PropertyGroup>
+
+  <!-- OpenRH's own files. Inside OpenRH's source they are built first; the SDK package brings them along. -->
+  <PropertyGroup>
+    <OpenRhLibDir>$(MSBuildThisFileDirectory)lib\</OpenRhLibDir>
+    <OpenRhLibDir Condition="!Exists('$(OpenRhLibDir)OpenRH.API.dll')">$(MSBuildThisFileDirectory)..\..\src\OpenRH.API\bin\Release\net6.0\</OpenRhLibDir>
+    <OpenRhCheckDll>$(MSBuildThisFileDirectory)check\OpenRH.Preflight.dll</OpenRhCheckDll>
+    <OpenRhCheckDll Condition="!Exists('$(OpenRhCheckDll)')">$(MSBuildThisFileDirectory)..\..\tools\OpenRH.Preflight\bin\Release\net6.0\OpenRH.Preflight.dll</OpenRhCheckDll>
+  </PropertyGroup>
+
+  <!-- The game folder: what you state, or the Steam library that has the game. -->
+  <PropertyGroup Condition="'$(GameDir)' == ''">
+    <GameDir>$(OPENRH_GAME_DIR)</GameDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GameDir)' == '' and '$(OS)' == 'Windows_NT'">
+    <_SteamDir>$([MSBuild]::GetRegistryValueFromView('HKEY_CURRENT_USER\Software\Valve\Steam', 'SteamPath', null, RegistryView.Default))</_SteamDir>
+    <_SteamLibraries>$(_SteamDir)\steamapps\libraryfolders.vdf</_SteamLibraries>
+    <_SteamLibrary Condition="'$(_SteamDir)' != '' and Exists('$(_SteamLibraries)')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(_SteamLibraries)')), '(?&lt;="path"\s+")[^"]+(?="[^{}]*\{[^{}]*"5266200")').Value.Replace('\\', '\'))</_SteamLibrary>
+    <GameDir Condition="'$(_SteamLibrary)' != ''">$(_SteamLibrary)\steamapps\common\The War of the Worlds Red Horizon</GameDir>
+  </PropertyGroup>
+  <PropertyGroup>
+    <_GameCode>$(GameDir)\MelonLoader\Il2CppAssemblies</_GameCode>
+    <_LoaderLibs>$(GameDir)\MelonLoader\net6</_LoaderLibs>
+    <HasGameCode>false</HasGameCode>
+    <HasGameCode Condition="'$(GameDir)' != '' and Exists('$(_GameCode)\Assembly-CSharp.dll')">true</HasGameCode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)CompilerAttributes.cs" Link="obj\CompilerAttributes.cs" Visible="false" />
+    <Reference Include="OpenRH.API" HintPath="$(OpenRhLibDir)OpenRH.API.dll" Private="false" />
+  </ItemGroup>
+  <!-- The game's own classes, as the loader wrote them down in your game folder. They are never copied. -->
+  <ItemGroup Condition="'$(HasGameCode)' == 'true'">
+    <Reference Include="$(_GameCode)\*.dll" Private="false" />
+    <Reference Include="$(_LoaderLibs)\Il2CppInterop.Runtime.dll;$(_LoaderLibs)\Il2CppInterop.Common.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- Makes ModInfo.Id, .Name, .Version and .Author from the project file, so each stands in one place. -->
+  <Target Name="OpenRhModInfo" BeforeTargets="CoreCompile;BeforeCompile">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(ModId)', '^[a-z0-9]+([._-][a-z0-9]+)+$'))"
+           Text="ModId '$(ModId)' must look like yourname.my-mod: small letters, digits, dots and hyphens." />
+    <Error Condition="'$(ModName)' == '' or '$(ModAuthor)' == ''" Text="Fill in ModName and ModAuthor in $(MSBuildProjectFile)." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(ModVersion)', '^\d+\.\d+\.\d+$'))"
+           Text="ModVersion '$(ModVersion)' must be three numbers, such as 1.0.0." />
+    <Warning Condition="'$(HasGameCode)' != 'true'"
+             Text="The game's classes were not found$([MSBuild]::ValueOrDefault('$(GameDir)', '').Insert(0, ' in ')). Start the game once with OpenRH, or pass -p:GameDir=... Only mods that use nothing of the game can be built without them." />
+    <PropertyGroup>
+      <_ModInfoFile>$(IntermediateOutputPath)ModInfo.g.cs</_ModInfoFile>
+      <_MinimumOpenRh Condition="'$(MinimumOpenRh)' == ''">OpenRH.API.OpenRhVersion.CurrentString</_MinimumOpenRh>
+      <_MinimumOpenRh Condition="'$(MinimumOpenRh)' != ''">"$(MinimumOpenRh)"</_MinimumOpenRh>
+      <_ModInfoText>// Made from $(MSBuildProjectFile). Change it there.
+[assembly: OpenRH.API.RequiresOpenRh($(_MinimumOpenRh))]
+
+internal static class ModInfo
+{
+    public const string Id = @"$(ModId)"%3B
+    public const string Name = @"$(ModName.Replace('"', '""'))"%3B
+    public const string Version = "$(ModVersion)"%3B
+    public const string Author = @"$(ModAuthor.Replace('"', '""'))"%3B
+}</_ModInfoText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_ModInfoFile)" Lines="$(_ModInfoText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Remove="$(_ModInfoFile)" />
+      <Compile Include="$(_ModInfoFile)" />
+      <FileWrites Include="$(_ModInfoFile)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Looks every patch up in the game's classes without starting the game. -->
+  <Target Name="CheckPatches" AfterTargets="Build" Condition="'$(HasGameCode)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <Exec Command="dotnet &quot;$(OpenRhCheckDll)&quot; &quot;$(_GameCode)&quot; &quot;$(TargetPath)&quot; --allow-no-patches" StandardOutputImportance="high" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="_CheckExit" />
+    </Exec>
+    <Error Condition="'$(_CheckExit)' != '0'" Text="A patch does not fit this version of the game. The line with FAIL says which and why." />
+  </Target>
+
+  <Target Name="OpenRhModFiles" DependsOnTargets="Build">
+    <ItemGroup>
+      <ModAsset Include="$(MSBuildProjectDirectory)\Assets\**\*" Exclude="$(MSBuildProjectDirectory)\Assets\**\.gitkeep" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="Install" DependsOnTargets="OpenRhModFiles">
+    <Error Condition="'$(GameDir)' == '' or !Exists('$(GameDir)\War of the Worlds.exe')" Text="The game was not found. Pass -p:GameDir=&quot;your game folder&quot;." />
+    <Error Condition="!Exists('$(GameDir)\Plugins\OpenRH.Core.dll')" Text="OpenRH is not installed in $(GameDir)." />
+    <Exec Command="tasklist /FI &quot;IMAGENAME eq War of the Worlds.exe&quot; /NH" ConsoleToMSBuild="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_Tasks" />
+    </Exec>
+    <Error Condition="$(_Tasks.Contains('War of the Worlds'))" Text="The game is running. Close it, then run this again." />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GameDir)\Mods\OpenRH" />
+    <Copy SourceFiles="@(ModAsset)" DestinationFiles="@(ModAsset->'$(GameDir)\Mods\OpenRH\Assets\$(ModId)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Installed $(ModName) $(ModVersion) into $(GameDir)\Mods\OpenRH" />
+  </Target>
+
+  <Target Name="Zip" DependsOnTargets="OpenRhModFiles">
+    <PropertyGroup>
+      <_ZipStage>$(IntermediateOutputPath)zip\</_ZipStage>
+      <_ZipFile>$(MSBuildProjectDirectory)\$(ModId)-$(ModVersion).zip</_ZipFile>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_ZipStage)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(_ZipStage)Mods\OpenRH" />
+    <Copy SourceFiles="@(ModAsset)" DestinationFiles="@(ModAsset->'$(_ZipStage)Mods\OpenRH\Assets\$(ModId)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <ZipDirectory SourceDirectory="$(_ZipStage)" DestinationFile="$(_ZipFile)" Overwrite="true" />
+    <Message Importance="high" Text="Made $(_ZipFile)" />
+  </Target>
+</Project>

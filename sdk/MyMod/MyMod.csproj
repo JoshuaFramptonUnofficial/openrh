@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Change these four. The id never changes again: settings and files are kept under it. -->
+    <ModId>yourname.my-mod</ModId>
+    <ModName>My Mod</ModName>
+    <ModVersion>1.0.0</ModVersion>
+    <ModAuthor>Your Name</ModAuthor>
+  </PropertyGroup>
+
+  <Import Project="$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildThisFileDirectory), 'openrh/OpenRH.Mod.targets'))/openrh/OpenRH.Mod.targets" />
+</Project>
