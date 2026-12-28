@@ -38,6 +38,14 @@ Everything public in `OpenRH.API` is a promise to modders, so a build stops when
 
 After a change to the API, run `python -I packaging/docs.py`: it fills in the samples and the API reference.
 
+### A public release
+
+The SDK belongs to every public release and has the same version. `packaging/release.py` therefore does both in one go:
+
+1. `--set-version X.Y.Z` writes the number everywhere and starts a section in *What's new*.
+2. Without options it tests everything and builds the package and the SDK.
+3. `--publish OWNER/REPO` puts both on one GitHub release, `openrh-vX.Y.Z`. It refuses when the SDK is missing, when the packages were not built from the committed code, and without `WOTW_PUBLISH=yes`. Then it writes `docs/released-api.txt`, which the next version is compared with; commit that file. If it was forgotten, the next build stops.
+
 ## Building
 
 Requires the .NET 6 (or newer) SDK and Python 3.10+.

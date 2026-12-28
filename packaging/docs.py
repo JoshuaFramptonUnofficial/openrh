@@ -3,10 +3,12 @@
 
     python -I packaging/docs.py             # fill in the code samples and the API reference
     python -I packaging/docs.py --check     # change nothing, and fail when something is out of step
-    python -I packaging/docs.py --release   # after a release: remember its API
+    python -I packaging/docs.py --release   # after a public release: remember its API (release.py --publish does it)
 
 --check fails when a guide shows code that is not in the source, a link leads nowhere, a public type or
-a new member is in no guide, or something was removed or changed without a line in whats-new.md.
+a new member is in no guide, something was removed or changed without a line in whats-new.md, or the API of
+the last public release was not remembered. Every section of whats-new.md is a public release, but the first
+may still be ahead.
 """
 
 from __future__ import annotations
@@ -43,6 +45,10 @@ def fill(text: str) -> str:
         head = f"<!-- code: {m[1]}{'#' + m[2] if m[2] else ''} -->"
         return f"{head}\n```csharp\n{region(m[1], m[2])}```"
     return SAMPLE.sub(block, text)
+
+
+def current_version() -> str:
+    return json.loads((ROOT / "packaging" / "upstream.lock.json").read_text(encoding="utf-8"))["openrhVersion"]
 
 
 def shape(line: str) -> str:
@@ -93,10 +99,15 @@ def problems(files: dict[str, str], surface: list[str]) -> list[str]:
     known = words(" ".join(t for n, t in guides.items() if n != "whats-new.md"))
     internal = {l.strip() for l in INTERNAL.read_text(encoding="utf-8").splitlines() if l.strip() and l[0] != "#"}
     released = RELEASED.read_text(encoding="utf-8").splitlines() if RELEASED.is_file() else []
-    version = json.loads((ROOT / "packaging" / "upstream.lock.json").read_text(encoding="utf-8"))["openrhVersion"]
+    remembered = released.pop(0).removeprefix("# ") if released else None
+    version = current_version()
+    versions = re.findall(r"^## (\d+\.\d+\.\d+)$", files["whats-new.md"], re.M)
+    if versions[:1] != [version]:
+        out.append(f"whats-new.md must begin with a section for {version}")
+    elif len(versions) > 1 and remembered not in versions[:2]:
+        out.append(f"{RELEASED.name} holds the API of {remembered or 'no release'}, not of {versions[1]}, the last public one. "
+                   "Run docs.py --release on the code of that release")
     news = re.search(rf"^## {re.escape(version)}\n(.*?)(?=^## |\Z)", files["whats-new.md"], re.S | re.M)
-    if not news:
-        out.append(f"whats-new.md has no section for {version}")
     told = words(news[1]) if news else set()
 
     for line in surface:
@@ -142,7 +153,7 @@ def main() -> int:
         print(f"{len(found)} problem(s). To update samples and reference: python -I packaging/docs.py")
         return 1
     if args.release:
-        RELEASED.write_text("\n".join(surface) + "\n", encoding="utf-8", newline="\n")
+        RELEASED.write_text("\n".join([f"# {current_version()}", *surface]) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(files)} pages, {len(surface)} public names: in step.")
     return 0
 
