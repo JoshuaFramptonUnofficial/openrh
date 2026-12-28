@@ -3,8 +3,13 @@ using System.Runtime.InteropServices;
 
 namespace OpenRH.API.Assets;
 
+/// <summary>A decoded sound.</summary>
+/// <param name="Channels">1 for mono, 2 for stereo.</param>
+/// <param name="SampleRate">Samples a second, such as 48000.</param>
+/// <param name="Samples">The values from -1 to 1. With two channels: left, right, left, right.</param>
 public sealed record WavPcmData(int Channels, int SampleRate, float[] Samples)
 {
+    /// <summary>Samples for each channel.</summary>
     public int SampleFrames => Channels > 0 ? Samples.Length / Channels : 0;
 }
 
@@ -18,11 +23,13 @@ public static class WavPcmParser
     private const int IeeeFloat = 3;
     private const int Extensible = 0xFFFE;
 
+    /// <summary>Reads a WAV file.</summary>
     public static WavPcmData ParseFile(string path)
     {
         return Parse(File.ReadAllBytes(path));
     }
 
+    /// <summary>Reads a WAV from memory. Throws <see cref="InvalidDataException"/> when it is not one, or has a format it does not know.</summary>
     public static WavPcmData Parse(ReadOnlySpan<byte> data)
     {
         if (data.Length < 44)

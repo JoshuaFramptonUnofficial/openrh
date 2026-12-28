@@ -8,14 +8,28 @@ namespace OpenRH.API.Game;
 /// </summary>
 public interface IRhGameInfo
 {
+    /// <summary>The folder of the game, with <c>War of the Worlds.exe</c>.</summary>
     string GameDirectory { get; }
+
+    /// <summary>The game's data folder, <c>War of the Worlds_Data</c>.</summary>
     string DataDirectory { get; }
+
+    /// <summary>The folder <c>UserData</c> in the game folder, where mods keep their settings.</summary>
     string UserDataDirectory { get; }
+
+    /// <summary>The installed Steam build, or null when it could not be read.</summary>
     long? SteamBuildId { get; }
+
+    /// <summary>The Unity version of the game.</summary>
     string? UnityVersion { get; }
+
+    /// <summary>The ids of the <c>.wotwmod</c> mods that were switched on when the game started.</summary>
     IReadOnlyCollection<string> ActiveDataModIds { get; }
 
+    /// <summary>True when this <c>.wotwmod</c> was switched on when the game started. Upper and lower case do not matter.</summary>
     bool IsDataModActive(string modId);
+
+    /// <summary>True when at least one of these <c>.wotwmod</c> mods was switched on when the game started.</summary>
     bool IsAnyDataModActive(params string[] modIds);
 }
 
@@ -24,12 +38,14 @@ public interface IRhGameInfo
 /// </summary>
 public static partial class SteamManifestParser
 {
+    /// <summary>The game's number on Steam.</summary>
     public const int RedHorizonSteamAppId = 5266200;
 
     private static readonly Regex BuildIdRegex = new(
         "\"buildid\"\\s+\"(\\d+)\"",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    /// <summary>Reads the build number from the text of Steam's file about the game, or null.</summary>
     public static long? TryParseBuildId(string acfContent)
     {
         if (string.IsNullOrWhiteSpace(acfContent))
@@ -46,6 +62,7 @@ public static partial class SteamManifestParser
         return long.TryParse(match.Groups[1].Value, out var buildId) ? buildId : null;
     }
 
+    /// <summary>Finds Steam's file about the game from the game folder and reads the build number, or null.</summary>
     public static long? TryReadBuildIdFromGameDirectory(
         string gameDirectory,
         int appId = RedHorizonSteamAppId)
@@ -85,6 +102,7 @@ public static partial class SteamManifestParser
 /// </summary>
 public static class WotWProfileParser
 {
+    /// <summary>Reads the switched-on mods from the text of the game's <c>profile.json</c>. Empty when it is unreadable.</summary>
     public static IReadOnlySet<string> ParseEnabledModIds(string jsonContent)
     {
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -140,6 +158,7 @@ public static class WotWProfileParser
         return ids;
     }
 
+    /// <summary>Where the game keeps <c>profile.json</c>.</summary>
     public static string GetDefaultProfilePath()
     {
         var localLow = Path.Combine(
@@ -153,6 +172,7 @@ public static class WotWProfileParser
         return localLow;
     }
 
+    /// <summary>Reads the switched-on mods from the game's <c>profile.json</c>, or from another file. Empty when there is none.</summary>
     public static IReadOnlySet<string> TryReadEnabledModIds(string? profilePath = null)
     {
         var path = string.IsNullOrWhiteSpace(profilePath) ? GetDefaultProfilePath() : profilePath;

@@ -4,6 +4,7 @@
     <AssemblyName>OpenRH.API</AssemblyName>
     <RootNamespace>OpenRH.API</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Everything public has a description: modders see it in their editor and in the API reference. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS1591;CS1572;CS1573;CS1574</WarningsAsErrors>
   </PropertyGroup>
 </Project>

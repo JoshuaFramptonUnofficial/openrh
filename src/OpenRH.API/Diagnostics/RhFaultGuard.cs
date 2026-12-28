@@ -13,6 +13,7 @@ public sealed class RhFaultGuard
     private int _consecutiveErrors;
     private bool _tripped;
 
+    /// <summary>Creates a guard. <paramref name="onTrip"/> gets one line for the log when it gives up.</summary>
     public RhFaultGuard(string featureName, int maxConsecutiveErrors = 5, Action<string>? onTrip = null)
     {
         _featureName = featureName;
@@ -20,9 +21,13 @@ public sealed class RhFaultGuard
         _onTrip = onTrip;
     }
 
+    /// <summary>True once it has given up.</summary>
     public bool IsTripped => _tripped;
+
+    /// <summary>How many errors came in a row so far.</summary>
     public int ConsecutiveErrors => _consecutiveErrors;
 
+    /// <summary>Runs the action and catches its errors. False when it failed or the guard has given up.</summary>
     public bool Run(Action action)
     {
         if (_tripped)
@@ -56,6 +61,7 @@ public sealed class RhFaultGuard
         }
     }
 
+    /// <summary>Starts again from zero.</summary>
     public void Reset()
     {
         _consecutiveErrors = 0;

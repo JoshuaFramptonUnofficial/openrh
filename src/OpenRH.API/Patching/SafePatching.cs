@@ -2,15 +2,31 @@ using System.Reflection;
 
 namespace OpenRH.API.Patching;
 
+/// <summary>What became of a patch.</summary>
 public enum PatchState
 {
+    /// <summary>It runs, on a game build it was tested on or without a list of builds.</summary>
     Applied,
+
+    /// <summary>It runs, but this game build is not in its list.</summary>
     AppliedUncheckedBuild,
+
+    /// <summary>The player switched it off.</summary>
     DisabledByConfig,
+
+    /// <summary>This game build is not in its list, and the player does not allow that.</summary>
     DisabledUncheckedBuild,
+
+    /// <summary>The game has no such class (any more).</summary>
     DisabledMissingType,
+
+    /// <summary>The class has no such method (any more).</summary>
     DisabledMissingMethod,
+
+    /// <summary>Several methods have that name. State <c>ParameterTypeNames</c>.</summary>
     DisabledAmbiguousMethod,
+
+    /// <summary>It does not fit the method, or applying it failed. The reason says which.</summary>
     DisabledError
 }
 
@@ -20,13 +36,25 @@ public enum PatchState
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
 public sealed class RhSafePatchAttribute : Attribute
 {
+    /// <summary>A name that never changes. Players use it to switch the patch off.</summary>
     public string Id { get; }
+
+    /// <summary>The game's class, with its namespace when it has one.</summary>
     public string TargetTypeName { get; }
+
+    /// <summary>The method. A constructor is <c>.ctor</c>.</summary>
     public string TargetMethodName { get; }
+
+    /// <summary>The Steam builds you tried it on.</summary>
     public long[] TestedBuilds { get; }
+
+    /// <summary>The types of the parameters, to pick one of several methods with the same name.</summary>
     public string[]? ParameterTypeNames { get; set; }
+
+    /// <summary>What the patch does, for people who read the code.</summary>
     public string? Description { get; set; }
 
+    /// <summary>Marks a static class whose methods <c>Prefix</c>, <c>Postfix</c>, <c>Finalizer</c> or <c>Transpiler</c> change a method of the game.</summary>
     public RhSafePatchAttribute(
         string id,
         string targetTypeName,
@@ -40,6 +68,18 @@ public sealed class RhSafePatchAttribute : Attribute
     }
 }
 
+/// <summary>Everything about one patch, for <see cref="ISafePatchRegistry.Apply"/>.</summary>
+/// <param name="Id">A name that never changes.</param>
+/// <param name="ModuleId">The module it belongs to.</param>
+/// <param name="TargetTypeName">The game's class.</param>
+/// <param name="TargetMethodName">The method.</param>
+/// <param name="TestedBuilds">The Steam builds it was tried on.</param>
+/// <param name="Prefix">Runs before the method.</param>
+/// <param name="Postfix">Runs after it.</param>
+/// <param name="Transpiler">Rewrites the method's code. Does not work on the game's own methods, which are not C# any more.</param>
+/// <param name="Finalizer">Runs after it, also when it failed.</param>
+/// <param name="ParameterTypeNames">Picks one of several methods with the same name.</param>
+/// <param name="Description">What it does.</param>
 public sealed record SafePatchDescriptor(
     string Id,
     string ModuleId,
@@ -53,6 +93,15 @@ public sealed record SafePatchDescriptor(
     IReadOnlyList<string>? ParameterTypeNames = null,
     string? Description = null);
 
+/// <summary>What became of one patch.</summary>
+/// <param name="Id">The patch.</param>
+/// <param name="ModuleId">Its module.</param>
+/// <param name="State">Whether it runs, or why not.</param>
+/// <param name="TargetTypeName">The game's class as the patch names it.</param>
+/// <param name="TargetMethodName">The method as the patch names it.</param>
+/// <param name="TestedBuilds">The Steam builds it was tried on.</param>
+/// <param name="ResolvedTarget">The method that was found.</param>
+/// <param name="Reason">Why it is off, in words.</param>
 public sealed record SafePatchResult(
     string Id,
     string ModuleId,
@@ -63,11 +112,19 @@ public sealed record SafePatchResult(
     string? ResolvedTarget = null,
     string? Reason = null);
 
+/// <summary>Applies patches after checking that they fit, and remembers what became of each.</summary>
 public interface ISafePatchRegistry
 {
+    /// <summary>Every patch of this session.</summary>
     IReadOnlyList<SafePatchResult> Results { get; }
+
+    /// <summary>Applies one patch from code. Marking a class with <see cref="RhSafePatchAttribute"/> is simpler.</summary>
     SafePatchResult Apply(SafePatchDescriptor descriptor);
+
+    /// <summary>Applies every marked patch class of an assembly. OpenRH does this for your module.</summary>
     IReadOnlyList<SafePatchResult> RegisterAll(string moduleId, Assembly assembly);
+
+    /// <summary>What became of one patch, or null when it is unknown.</summary>
     SafePatchResult? GetResult(string patchId);
 }
 
@@ -76,7 +133,10 @@ public interface ISafePatchRegistry
 /// </summary>
 public interface ISafePatchEngine
 {
+    /// <summary>Finds a class of the game, or null.</summary>
     Type? ResolveType(string targetTypeName);
+
+    /// <summary>Puts the patch in place.</summary>
     void ApplyPatch(
         string patchId,
         MethodBase target,
@@ -106,6 +166,7 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
     private readonly Dictionary<string, SafePatchResult> _resultsById = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(Type Holder, string Id, string TargetType, string TargetMethod, string Parameters), SafePatchResult> _appliedHolders = new();
 
+    /// <summary>Creates a coordinator. For OpenRH itself; a mod does not need it.</summary>
     public SafePatchCoordinator(
         ISafePatchEngine engine,
         Func<long?> getSteamBuildId,
@@ -120,13 +181,16 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
         _log = log;
     }
 
+    /// <inheritdoc/>
     public IReadOnlyList<SafePatchResult> Results => _results;
 
+    /// <inheritdoc/>
     public SafePatchResult? GetResult(string patchId)
     {
         return _resultsById.TryGetValue(patchId, out var result) ? result : null;
     }
 
+    /// <inheritdoc/>
     public SafePatchResult Apply(SafePatchDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
@@ -307,6 +371,7 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
             Reason: note));
     }
 
+    /// <inheritdoc/>
     public IReadOnlyList<SafePatchResult> RegisterAll(string moduleId, Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);
@@ -395,6 +460,7 @@ public sealed class SafePatchCoordinator : ISafePatchRegistry
         }
     }
 
+    /// <summary>Finds the one method a patch means, or says why there is none.</summary>
     public static (MethodBase? Method, PatchState ErrorState, string? Error) ResolveMethod(
         Type targetType,
         string methodName,

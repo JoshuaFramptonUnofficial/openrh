@@ -1,8 +1,12 @@
 namespace OpenRH.API.Events;
 
+/// <summary>Tells mods what happens in the game, and lets mods tell each other. An error in one subscriber does not stop the others.</summary>
 public interface IRhEventBus
 {
+    /// <summary>Runs <paramref name="handler"/> each time an event of this type comes. Dispose the result to stop.</summary>
     IDisposable Subscribe<TEvent>(Action<TEvent> handler);
+
+    /// <summary>Sends an event to everyone who subscribed to its type. The type may be your mod's own.</summary>
     void Publish<TEvent>(TEvent payload);
 }
 
@@ -15,11 +19,13 @@ public sealed class RhEventBus : IRhEventBus
     private readonly Dictionary<Type, List<Delegate>> _handlers = new();
     private readonly Action<string>? _onHandlerError;
 
+    /// <summary>Creates a bus. For OpenRH itself; a mod does not need it.</summary>
     public RhEventBus(Action<string>? onHandlerError = null)
     {
         _onHandlerError = onHandlerError;
     }
 
+    /// <inheritdoc/>
     public IDisposable Subscribe<TEvent>(Action<TEvent> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
@@ -39,6 +45,7 @@ public sealed class RhEventBus : IRhEventBus
         return new Subscription(() => Unsubscribe(key, handler));
     }
 
+    /// <inheritdoc/>
     public void Publish<TEvent>(TEvent payload)
     {
         Delegate[] snapshot;
@@ -96,9 +103,32 @@ public sealed class RhEventBus : IRhEventBus
 }
 
 // Core game lifecycle events emitted by OpenRH.Core.
+/// <summary>OpenRH has started all modules. Comes once per start of the game.</summary>
+/// <param name="SteamBuildId">The installed Steam build, or null when it is unknown.</param>
+/// <param name="UnityVersion">The Unity version of the game.</param>
 public sealed record GameReadyEvent(long? SteamBuildId, string? UnityVersion);
+
+/// <summary>A scene has finished loading.</summary>
+/// <param name="BuildIndex">The scene's number in the game.</param>
+/// <param name="SceneName">Its name, such as <c>MainMenu</c>.</param>
 public sealed record SceneLoadedEvent(int BuildIndex, string SceneName);
+
+/// <summary>A scene was removed.</summary>
+/// <param name="BuildIndex">The scene's number in the game.</param>
+/// <param name="SceneName">Its name.</param>
 public sealed record SceneUnloadedEvent(int BuildIndex, string SceneName);
+
+/// <summary>A tripod has finished coming out of the ground and its AI takes over.</summary>
+/// <param name="TripodController">Always null today. Start from <paramref name="RiseManager"/>.</param>
+/// <param name="RiseManager">The game's <c>TripodRiseManager</c> of that tripod.</param>
 public sealed record TripodRiseFinishedEvent(object? TripodController, object? RiseManager);
+
+/// <summary>A tripod turns into an Uberpod.</summary>
+/// <param name="TripodController">Always null today. Start from <paramref name="Switcher"/>.</param>
+/// <param name="Switcher">The game's <c>UberPodSwitcher</c> of that tripod.</param>
 public sealed record UberpodConvertedEvent(object? TripodController, object? Switcher);
+
+/// <summary>The snake-like body of a probe was built.</summary>
+/// <param name="ProbeLogic">Always null today. Start from <paramref name="RigBinder"/>.</param>
+/// <param name="RigBinder">The game's <c>ProbeSnakeRigBinder</c> of that probe.</param>
 public sealed record ProbeBuiltEvent(object? ProbeLogic, object? RigBinder);

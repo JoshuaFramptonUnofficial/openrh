@@ -11,6 +11,7 @@ public sealed class RhSetting<T>
     private readonly string _key;
     private T _value;
 
+    /// <summary>Reads the setting, or creates it with the default value.</summary>
     public RhSetting(IRhSettingsStore store, string moduleId, string key, T defaultValue, string? description = null)
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -22,12 +23,16 @@ public sealed class RhSetting<T>
         _value = store.GetOrCreate(moduleId, key, defaultValue, description);
     }
 
+    /// <summary>The value it starts with, and goes back to on Reset.</summary>
     public T DefaultValue { get; }
+
+    /// <summary>What it does, for the settings file and the overlay.</summary>
     public string? Description { get; }
 
     /// <summary>Raised after the value changed, with the new value.</summary>
     public event Action<T>? Changed;
 
+    /// <summary>The value now. Setting it saves it and raises <see cref="Changed"/>.</summary>
     public T Value
     {
         get => _value;
@@ -45,5 +50,6 @@ public sealed class RhSetting<T>
         }
     }
 
+    /// <summary>Goes back to the default value.</summary>
     public void Reset() => Value = DefaultValue;
 }

@@ -6,6 +6,7 @@ namespace OpenRH.API.Overlay;
 /// </summary>
 public sealed record RhKeyCombo(string Key, bool Ctrl = false, bool Shift = false, bool Alt = false)
 {
+    /// <summary>True when Ctrl, Shift or Alt belongs to it.</summary>
     public bool HasModifier => Ctrl || Shift || Alt;
 
     /// <summary>Only checks the form. Whether a key of that name exists is up to the game's keyboard.</summary>
@@ -45,5 +46,6 @@ public sealed record RhKeyCombo(string Key, bool Ctrl = false, bool Shift = fals
     public static string Prefix(bool ctrl, bool shift, bool alt) =>
         (ctrl ? "Ctrl+" : "") + (shift ? "Shift+" : "") + (alt ? "Alt+" : "");
 
+    /// <summary>The form that <see cref="TryParse"/> reads.</summary>
     public override string ToString() => Prefix(Ctrl, Shift, Alt) + Key;
 }

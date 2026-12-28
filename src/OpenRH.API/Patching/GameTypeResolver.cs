@@ -8,6 +8,7 @@ namespace OpenRH.API.Patching;
 /// </summary>
 public static class GameTypeResolver
 {
+    /// <summary>Finds a class by its name, with or without <c>Il2Cpp.</c> in front. A name without its namespace works when only one class of the game has it. Null when there is none, or more than one.</summary>
     public static Type? Resolve(string targetTypeName, IEnumerable<Assembly> loadedAssemblies)
     {
         if (string.IsNullOrWhiteSpace(targetTypeName))

@@ -24,7 +24,10 @@ public interface IRhOverlay
 /// </summary>
 public interface IRhOverlayRenderer
 {
+    /// <summary>True while the overlay is on screen.</summary>
     bool IsOpen { get; }
+
+    /// <summary>Shows a short message.</summary>
     void ShowToast(string message);
 }
 
@@ -37,13 +40,16 @@ public sealed class RhOverlayRegistry : IRhOverlay
     private readonly List<RhOverlayPage> _pages = new();
     private IRhOverlayRenderer? _renderer;
 
+    /// <summary>All pages, in the order they are listed.</summary>
     public IReadOnlyList<RhOverlayPage> Pages => _pages;
 
     /// <summary>Increases whenever a page is added, so a renderer can refresh its page list.</summary>
     public int Revision { get; private set; }
 
+    /// <inheritdoc/>
     public bool IsOpen => _renderer?.IsOpen ?? false;
 
+    /// <inheritdoc/>
     public RhOverlayPage AddPage(string moduleId, string title, int order = 100)
     {
         if (string.IsNullOrWhiteSpace(moduleId) || string.IsNullOrWhiteSpace(title))
@@ -65,6 +71,7 @@ public sealed class RhOverlayRegistry : IRhOverlay
         return page;
     }
 
+    /// <inheritdoc/>
     public void Toast(string message)
     {
         if (!string.IsNullOrWhiteSpace(message))

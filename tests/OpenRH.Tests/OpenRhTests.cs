@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -694,6 +695,24 @@ public sealed class ParsersAndHelpersTests
             SafeAssetPath.ResolveUnderRoot(root, "05revive", "../../Windows/win.ini"));
         Assert.Throws<ArgumentException>(() =>
             SafeAssetPath.ResolveUnderRoot(root, "../escape", "file.bundle"));
+    }
+
+    [Fact]
+    public void OpenRhVersion_IsTheSameEverywhere()
+    {
+        Assert.Equal(Version.Parse(OpenRhVersion.CurrentString), OpenRhVersion.Current);
+        Assert.True(OpenRhVersion.IsSatisfied(OpenRhVersion.CurrentString));
+
+        // The DLL carries the number of Directory.Build.props, the package that of the lock file.
+        Assert.Equal(OpenRhVersion.CurrentString, typeof(OpenRhVersion).Assembly.GetName().Version!.ToString(3));
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "OpenRH.sln")))
+        {
+            root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("OpenRH.sln not found.");
+        }
+
+        using var pins = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "packaging", "upstream.lock.json")));
+        Assert.Equal(OpenRhVersion.CurrentString, pins.RootElement.GetProperty("openrhVersion").GetString());
     }
 
     [Fact]

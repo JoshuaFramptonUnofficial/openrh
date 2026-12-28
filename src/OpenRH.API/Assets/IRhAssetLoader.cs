@@ -5,9 +5,16 @@ namespace OpenRH.API.Assets;
 /// </summary>
 public interface IRhAssetLoader
 {
+    /// <summary>The full path of a file in <c>Mods/OpenRH/Assets/&lt;moduleId&gt;/</c>. Throws when the path would leave that folder.</summary>
     string ResolveModuleAssetPath(string moduleId, string relativePath);
+
+    /// <summary>Loads a Unity asset bundle. False, with the reason in <paramref name="error"/>, when it does not work.</summary>
     bool TryLoadAssetBundle(string filePath, out object? bundle, out string? error);
+
+    /// <summary>Takes one asset out of a loaded bundle, such as a prefab or a texture.</summary>
     bool TryLoadAssetFromBundle(object bundle, string assetName, Type assetType, out object? asset, out string? error);
+
+    /// <summary>Closes a bundle. With <paramref name="unloadAllLoadedObjects"/> everything taken out of it disappears from the game too.</summary>
     bool TryUnloadAssetBundle(object bundle, bool unloadAllLoadedObjects = false);
 }
 
@@ -16,6 +23,7 @@ public interface IRhAssetLoader
 /// </summary>
 public static class SafeAssetPath
 {
+    /// <summary>Joins the parts to a full path and throws when the result would leave the module's folder.</summary>
     public static string ResolveUnderRoot(string rootDirectory, string moduleId, string relativePath)
     {
         if (string.IsNullOrWhiteSpace(rootDirectory))
