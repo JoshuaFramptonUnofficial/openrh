@@ -64,7 +64,7 @@ internal sealed class LoadingPictures
 /// ways to set one (Build and SetArt) end in UpdateCredit, which also looks up the credit line for the
 /// picture that is set by then.
 /// </summary>
-[RhSafePatch("openrh.overlay.loading-picture", "WotWLoadingLook", "UpdateCredit", 27655002, 27696340,
+[RhSafePatch("openrh.overlay.loading-picture", "WotWLoadingLook", "UpdateCredit", 27655002, 27696340, 27720280,
     Description = "Shows the player's own picture on loading screens.")]
 internal static class LoadingPicturePatch
 {

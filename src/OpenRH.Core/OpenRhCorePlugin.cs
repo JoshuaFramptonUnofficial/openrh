@@ -256,7 +256,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 // Declared by attribute so the offline preflight can check them like module patches.
 internal static class CoreEventPatches
 {
-    [RhSafePatch("openrh.core.event.tripod-rise-finished", "TripodRiseManager", "AIGo", 27615308, 27655002, 27696340,
+    [RhSafePatch("openrh.core.event.tripod-rise-finished", "TripodRiseManager", "AIGo", 27615308, 27655002, 27696340, 27720280,
         Description = "Emits TripodRiseFinishedEvent when TripodRiseManager.AIGo hands control to tripod AI.")]
     internal static class TripodRiseFinished
     {
@@ -266,7 +266,7 @@ internal static class CoreEventPatches
         }
     }
 
-    [RhSafePatch("openrh.core.event.uberpod-converted", "UberPodSwitcher", "ConvertToUber", 27615308, 27655002, 27696340,
+    [RhSafePatch("openrh.core.event.uberpod-converted", "UberPodSwitcher", "ConvertToUber", 27615308, 27655002, 27696340, 27720280,
         Description = "Emits UberpodConvertedEvent when a tripod converts to an Uberpod.")]
     internal static class UberpodConverted
     {
@@ -276,7 +276,7 @@ internal static class CoreEventPatches
         }
     }
 
-    [RhSafePatch("openrh.core.event.probe-built", "ProbeSnakeRigBinder", "Build", 27615308, 27655002, 27696340,
+    [RhSafePatch("openrh.core.event.probe-built", "ProbeSnakeRigBinder", "Build", 27615308, 27655002, 27696340, 27720280,
         Description = "Emits ProbeBuiltEvent when a probe snake rig is built.")]
     internal static class ProbeBuilt
     {

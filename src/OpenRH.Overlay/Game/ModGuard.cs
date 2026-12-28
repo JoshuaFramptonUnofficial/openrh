@@ -111,7 +111,7 @@ internal sealed class ModGuard
 }
 
 /// <summary>The game lists the installed mods at the start and when its Mods menu is refreshed, before it loads any.</summary>
-[RhSafePatch("openrh.overlay.mod-guard", "Il2CppWotW.Mods.ModCatalog", "Discover", 27696340,
+[RhSafePatch("openrh.overlay.mod-guard", "Il2CppWotW.Mods.ModCatalog", "Discover", 27696340, 27720280,
     Description = "Keeps mods off that would crash this version of the game.")]
 internal static class ModGuardPatch
 {
