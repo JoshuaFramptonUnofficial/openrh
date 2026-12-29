@@ -229,7 +229,7 @@ public sealed class UnpackWatchTests : IDisposable
         var watch = new UnpackWatch(_mods, _cache);
         Assert.Null(watch.Look());
 
-        var payload = AddPayload("1");
+        var payload = BeginUnpacking("1");
         Assert.Equal(new UnpackProgress(0, null), watch.Look());
 
         Write(payload, "a.bundle", 40_000);
@@ -239,15 +239,18 @@ public sealed class UnpackWatchTests : IDisposable
         Assert.Null(watch.Look()); // Only the small file is missing: the game is checking and loading.
 
         Write(payload, "mod.json", 10);
-        Write(payload, UnpackWatch.DoneMarker, 2);
+        Assert.Null(watch.Look());
+
+        // The game gives the finished folder its lasting name.
+        Directory.Move(payload, payload.Replace("extract-", "payload-"));
         Assert.Null(watch.Look());
     }
 
     [Fact]
     public void ALaterStart_IgnoresFoldersThatWereThere_AlsoUnfinishedOnes()
     {
-        Write(AddPayload("1"), UnpackWatch.DoneMarker, 2);
-        Write(AddPayload("2"), "a.bundle", 50);
+        Write(Path.Combine(_cache, "hash-1", "payload-1"), "a.bundle", 100);
+        Write(BeginUnpacking("2"), "a.bundle", 50);
         Assert.Null(new UnpackWatch(_mods, _cache).Look());
     }
 
@@ -256,7 +259,7 @@ public sealed class UnpackWatchTests : IDisposable
     {
         AddArchive("a.wotwmod", ("a.bundle", 100_000));
         var watch = new UnpackWatch(_mods, _cache);
-        using var file = File.Create(Path.Combine(AddPayload("1"), "a.bundle"));
+        using var file = File.Create(Path.Combine(BeginUnpacking("1"), "a.bundle"));
         foreach (var written in new[] { 20_000, 60_000 })
         {
             file.Write(new byte[written - (int)file.Position]);
@@ -272,7 +275,7 @@ public sealed class UnpackWatchTests : IDisposable
         AddArchive("b.wotwmod", ("same.bundle", 2_000), ("folder/b.txt", 10));
         File.WriteAllText(Path.Combine(_mods, "broken.wotwmod"), "no archive");
         var watch = new UnpackWatch(_mods, _cache);
-        var payload = AddPayload("1");
+        var payload = BeginUnpacking("1");
 
         Write(payload, "same.bundle", 500);
         Assert.Equal(new UnpackProgress(500, null), watch.Look());
@@ -302,7 +305,7 @@ public sealed class UnpackWatchTests : IDisposable
         }
     }
 
-    private string AddPayload(string id) => Directory.CreateDirectory(Path.Combine(_cache, "hash-" + id, "payload-" + id)).FullName;
+    private string BeginUnpacking(string id) => Directory.CreateDirectory(Path.Combine(_cache, "hash-" + id, "extract-" + id)).FullName;
 
     private static void Write(string folder, string path, int size)
     {

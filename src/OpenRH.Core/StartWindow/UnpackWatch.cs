@@ -7,14 +7,12 @@ internal sealed record UnpackProgress(long Written, long? Total);
 
 /// <summary>
 /// Sees from the outside whether the game is unpacking a .wotwmod. The game unpacks each new version
-/// of a mod once, into a new folder PackageCache/v1/(hash of the file)/payload-(id), and adds
-/// .wotwmod-cache.json when it is done. Only folder listings and the archives' tables of contents are
+/// of a mod once, into a new folder PackageCache/v1/(hash of the file)/extract-(id), and renames it to
+/// payload-(id) when it is done and checked. Only folder listings and the archives' tables of contents are
 /// read: hashing the archive to find its folder would cost as much as unpacking it.
 /// </summary>
 internal sealed class UnpackWatch
 {
-    internal const string DoneMarker = ".wotwmod-cache.json";
-
     private readonly string _modsDir;
     private readonly string _cacheDir;
     private readonly HashSet<string> _known;
@@ -25,7 +23,7 @@ internal sealed class UnpackWatch
     {
         _modsDir = modsDir;
         _cacheDir = cacheDir;
-        _known = new HashSet<string>(PayloadFolders(), StringComparer.OrdinalIgnoreCase);
+        _known = new HashSet<string>(UnpackFolders(), StringComparer.OrdinalIgnoreCase);
     }
 
     public static string[] InstalledArchives(string modsDir) =>
@@ -34,16 +32,10 @@ internal sealed class UnpackWatch
     /// <summary>The mod being unpacked right now, or null.</summary>
     public UnpackProgress? Look()
     {
-        foreach (var folder in PayloadFolders())
+        foreach (var folder in UnpackFolders())
         {
             if (_known.Contains(folder))
             {
-                continue;
-            }
-
-            if (File.Exists(Path.Combine(folder, DoneMarker)))
-            {
-                _known.Add(folder);
                 continue;
             }
 
@@ -59,9 +51,9 @@ internal sealed class UnpackWatch
         return null;
     }
 
-    private IEnumerable<string> PayloadFolders() =>
+    private IEnumerable<string> UnpackFolders() =>
         Directory.Exists(_cacheDir)
-            ? Directory.GetDirectories(_cacheDir).SelectMany(d => Directory.GetDirectories(d, "payload-*"))
+            ? Directory.GetDirectories(_cacheDir).SelectMany(d => Directory.GetDirectories(d, "extract-*"))
             : Array.Empty<string>();
 
     // Asks for each file's size by its path: a folder listing shows the old size while a file is being written.
