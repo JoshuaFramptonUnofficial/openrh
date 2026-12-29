@@ -12,8 +12,14 @@ internal sealed class GameDetails : IGameDetails
 {
     private const float SecondsBetweenRaySearches = 2f;
 
-    private readonly List<(HeatRay Ray, TripodAIController Tripod)> _rays = new();
-    private float _searchRaysAt;
+    private object? _raySearch;
+
+    /// <summary>On its own and made late: without one of these classes, only this question fails.</summary>
+    private sealed class RaySearch
+    {
+        public readonly List<(HeatRay Ray, TripodAIController Tripod)> Rays = new();
+        public float Next;
+    }
 
     public bool IsLoadingSave => Ask.For("loading a save", static () => SaveManager.IsLoading, false) || IsRestoring;
 
@@ -37,21 +43,22 @@ internal sealed class GameDetails : IGameDetails
 
     public IReadOnlyList<RayState> Rays() => Ask.For<IReadOnlyList<RayState>>("heat rays", () =>
     {
-        if (Time.unscaledTime >= _searchRaysAt)
+        var search = (RaySearch)(_raySearch ??= new RaySearch());
+        if (Time.unscaledTime >= search.Next)
         {
-            _searchRaysAt = Time.unscaledTime + SecondsBetweenRaySearches;
-            _rays.Clear();
+            search.Next = Time.unscaledTime + SecondsBetweenRaySearches;
+            search.Rays.Clear();
             foreach (var tripod in TripodsGroup.Sources())
             {
                 Il2CppArrayBase<HeatRay> found = tripod.GetComponentsInChildren<HeatRay>(true);
                 foreach (var ray in found)
                 {
-                    _rays.Add((ray, tripod));
+                    search.Rays.Add((ray, tripod));
                 }
             }
         }
 
-        return _rays
+        return search.Rays
             .Where(static r => r.Ray != null && r.Tripod != null)
             .Select(static r => new RayState(r.Tripod.netId, r.Ray.left, r.Ray.BeamVisiblyFiring))
             .ToArray();

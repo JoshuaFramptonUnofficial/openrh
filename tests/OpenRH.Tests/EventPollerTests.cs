@@ -864,6 +864,54 @@ public sealed class EventPollerTests
     }
 
     [Fact]
+    public void RayThatIsGoneWhileFiringStops()
+    {
+        var tripod = Tripod();
+        _game.TripodList = [tripod];
+        _game.RayList = [new RayState(tripod.Id, true, true)];
+        Start();
+        Run();
+        _events.Clear();
+
+        _game.TripodList = [];
+        _game.RayList = [];
+        Run(0.5);
+
+        Expect(new HeatRayEvent(tripod, false, true));
+    }
+
+    [Fact]
+    public void TwoRaysOnOneSideCountAsOne()
+    {
+        var tripod = Tripod();
+        _game.TripodList = [tripod];
+        _game.RayList = [new RayState(tripod.Id, true, true), new RayState(tripod.Id, true, false)];
+        Start();
+        Run(3);
+
+        Assert.Equal(new HeatRayEvent(tripod, true, true), Assert.Single(_events.OfType<HeatRayEvent>()));
+    }
+
+    [Fact]
+    public void SaveThatLoadsBetweenTwoLooksIsStillSeen()
+    {
+        Start();
+        Run();
+        _events.Clear();
+
+        // One frame only, right after a look.
+        _poller.Frame(_frame++ / 20.0);
+        (_game.IsLoadingSave, _game.IsRestoring) = (true, true);
+        _poller.Frame(_frame++ / 20.0);
+        (_game.IsLoadingSave, _game.IsRestoring) = (false, false);
+        Run();
+
+        Assert.Single(_events.OfType<WorldLeftEvent>());
+        Assert.Single(_events.OfType<WorldReadyEvent>());
+        Assert.Single(_events.OfType<GameLoadedEvent>());
+    }
+
+    [Fact]
     public void HeatRaysAreNeverReadWithoutAHeatRaySubscriber()
     {
         _game.TripodList = [Tripod()];

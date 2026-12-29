@@ -14,10 +14,10 @@ internal sealed class TripodsGroup : IRhTripods
     public string? Problem => _session.IsWorldReady ? null : "Start or load a game first";
 
     public IReadOnlyList<RhTripod> All => Ask.For<IReadOnlyList<RhTripod>>("tripods",
-        static () => Sources().Select(Read).ToArray(), Array.Empty<RhTripod>());
+        static () => Convert.ReadAll("one of the tripods", Sources(), Read), Array.Empty<RhTripod>());
 
     public IReadOnlyList<RhTripod> Alive => Ask.For<IReadOnlyList<RhTripod>>("living tripods",
-        static () => Sources().Where(static t => !t.dead).Select(Read).ToArray(), Array.Empty<RhTripod>());
+        static () => Convert.ReadAll("one of the tripods", Sources().Where(static t => !t.dead), Read), Array.Empty<RhTripod>());
 
     public RhTripod? Nearest(System.Numerics.Vector3 place, float within) => Ask.For("nearest tripod", () =>
     {

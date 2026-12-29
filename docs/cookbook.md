@@ -88,7 +88,6 @@ _game.Events.Subscribe<TripodArrivalEvent>(e =>
         siren = _game.Sound.PlayAt(file, e.Place, reach: 400f, loop: true).Value;
     }
 });
-_game.Events.Subscribe<WorldLeftEvent>(_ => siren?.Stop());
 ```
 
 There is only one siren at a time: with several arrivals it moves to the newest one, and it stops when any of them has risen.

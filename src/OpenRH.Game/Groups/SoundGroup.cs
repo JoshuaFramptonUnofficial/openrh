@@ -49,7 +49,7 @@ internal sealed class SoundGroup : IRhSound
         public string Name => Path.GetFileName(FullPath);
     }
 
-    private sealed record Decoded(FileVersion File, WavPcmData? Data, string? Error);
+    private sealed record Decoded(FileVersion File, WavPcmData? Data, string? Error, bool MayWorkLater = false);
 
     private sealed class LoadedClip
     {
@@ -104,15 +104,24 @@ internal sealed class SoundGroup : IRhSound
             get => _volume;
             set
             {
-                _volume = CleanVolume(value);
-                if (Source != null)
+                Ask.Do("change the volume of a sound", () =>
                 {
-                    Source.volume = _volume;
-                }
+                    _volume = CleanVolume(value);
+                    if (Source != null)
+                    {
+                        Source.volume = _volume;
+                    }
+
+                    return RhResult.Done;
+                });
             }
         }
 
-        public void Stop() => _group.End(this);
+        public void Stop() => Ask.Do("stop a sound", () =>
+        {
+            _group.End(this);
+            return RhResult.Done;
+        });
     }
 
     public string? Problem => null;
@@ -189,6 +198,18 @@ internal sealed class SoundGroup : IRhSound
             {
                 _logger.Warn($"Sound '{sound.File.Name}' ended: {ex}");
                 End(sound);
+            }
+        }
+    }
+
+    /// <summary>What was heard at a place has no place any more. Sounds that are heard everywhere go on.</summary>
+    public void WorldLeft()
+    {
+        for (var i = _playing.Count - 1; i >= 0; i--)
+        {
+            if (_playing[i].Reach is not null)
+            {
+                End(_playing[i]);
             }
         }
     }
@@ -506,7 +527,8 @@ internal sealed class SoundGroup : IRhSound
         }
         catch (Exception ex)
         {
-            return new Decoded(file, null, ex.Message);
+            // Another program can hold the file for a moment.
+            return new Decoded(file, null, ex.Message, ex is IOException or UnauthorizedAccessException && ex is not InvalidDataException);
         }
     }
 
@@ -514,7 +536,13 @@ internal sealed class SoundGroup : IRhSound
     {
         if (decoded.Data is not { } data)
         {
-            Fail(decoded.File, decoded.Error ?? "unknown error");
+            Fail(decoded.File, decoded.Error ?? "unknown error", mayWorkLater: decoded.MayWorkLater);
+            return;
+        }
+
+        if (BytesOf(data) > MaxClipBytes)
+        {
+            Fail(decoded.File, "it is too long");
             return;
         }
 
@@ -577,11 +605,6 @@ internal sealed class SoundGroup : IRhSound
     /// <summary>Unloads what was used longest ago until that many bytes fit. False when the rest is in use.</summary>
     private bool MakeRoom(long bytes)
     {
-        if (bytes > MaxClipBytes)
-        {
-            return false;
-        }
-
         while (_bytes + bytes > MaxClipBytes)
         {
             FileVersion? oldest = null;
@@ -605,10 +628,14 @@ internal sealed class SoundGroup : IRhSound
         return true;
     }
 
-    private void Fail(FileVersion file, string reason, string? details = null)
+    private void Fail(FileVersion file, string reason, string? details = null, bool mayWorkLater = false)
     {
         _loading.Remove(file);
-        _failed[file] = reason;
+        if (!mayWorkLater)
+        {
+            _failed[file] = reason;
+        }
+
         _logger.Warn($"Sound '{file.Name}' cannot be played: {details ?? reason}");
         EndAll(file);
     }

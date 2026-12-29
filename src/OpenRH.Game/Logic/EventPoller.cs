@@ -55,6 +55,7 @@ internal sealed class EventPoller
     private double _nextSlow;
     private bool _isInWorld;
     private bool _wasRestoring;
+    private bool _wasLoading;
     private bool _wasPauseMenuOpen;
 
     private float? _health;
@@ -66,7 +67,7 @@ internal sealed class EventPoller
     private Dictionary<uint, KnownPlayer>? _players;
     private readonly Dictionary<uint, KnownTripod> _tripods = new();
     private Dictionary<uint, bool>? _aliens;
-    private readonly Dictionary<(uint, bool), bool> _rays = new();
+    private readonly Dictionary<(uint TripodId, bool IsLeft), RhTripod> _firing = new();
     private Dictionary<uint, int>? _news;
 
     public EventPoller(IRhContext game, IGameDetails details) => (_game, _details, _events) = (game, details, game.Events);
@@ -92,6 +93,10 @@ internal sealed class EventPoller
     public void Frame(double now)
     {
         LookAtPauseMenu();
+
+        // In every frame, because loading a small save can be over before the next look.
+        _wasLoading |= _details.IsLoadingSave;
+        _wasRestoring |= _details.IsRestoring;
         if (now >= _nextNormal)
         {
             _nextNormal = now + 0.25;
@@ -137,11 +142,13 @@ internal sealed class EventPoller
     private void LookAtSession()
     {
         var session = _game.Session;
+        var isLoading = _wasLoading;
+        _wasLoading = false;
         _wasRestoring = _details.IsRestoring || (_wasRestoring && !session.IsInMainMenu);
         if (_isInWorld)
         {
             // Not "no longer ready": a screen in between or a moment without a body does not end the world.
-            if (session.IsInMainMenu || _details.IsLoadingSave || !(session.IsHost || session.IsGuest))
+            if (session.IsInMainMenu || isLoading || !(session.IsHost || session.IsGuest))
             {
                 Leave();
             }
@@ -149,7 +156,7 @@ internal sealed class EventPoller
             return;
         }
 
-        if (!session.IsWorldReady || session.IsInMainMenu || _details.IsLoadingSave || !(session.IsHost || session.IsGuest))
+        if (!session.IsWorldReady || session.IsInMainMenu || isLoading || !(session.IsHost || session.IsGuest))
         {
             return;
         }
@@ -176,7 +183,7 @@ internal sealed class EventPoller
         (_health, _wasDead, _hour, _dayPart, _days, _weather) = (null, null, null, null, null, null);
         (_players, _aliens, _news) = (null, null, null);
         _tripods.Clear();
-        _rays.Clear();
+        _firing.Clear();
         LookAtPauseMenu();
         _events.Publish(new WorldLeftEvent());
     }
@@ -302,24 +309,31 @@ internal sealed class EventPoller
     {
         if (!_events.HasSubscribers<HeatRayEvent>())
         {
-            _rays.Clear();
+            _firing.Clear();
             return;
         }
 
-        IReadOnlyList<RhTripod>? tripods = null;
-        foreach (var ray in _details.Rays())
+        // A side can have more than one ray, and one that is gone does not fire any more.
+        var firing = _details.Rays().Where(static r => r.IsFiring).Select(static r => (r.TripodId, r.IsLeft)).ToHashSet();
+        if (firing.Count == _firing.Count && firing.All(_firing.ContainsKey))
         {
-            var key = (ray.TripodId, ray.IsLeft);
-            if (_rays.GetValueOrDefault(key) == ray.IsFiring)
-            {
-                continue;
-            }
+            return;
+        }
 
-            _rays[key] = ray.IsFiring;
-            tripods ??= _game.Tripods.All;
-            if (tripods.FirstOrDefault(t => t.Id == ray.TripodId) is { } tripod)
+        var tripods = _game.Tripods.All;
+        foreach (var key in _firing.Keys.Where(k => !firing.Contains(k)).ToArray())
+        {
+            var before = _firing[key];
+            _firing.Remove(key);
+            _events.Publish(new HeatRayEvent(tripods.FirstOrDefault(t => t.Id == key.TripodId) ?? before, IsFiring: false, key.IsLeft));
+        }
+
+        foreach (var key in firing.Where(k => !_firing.ContainsKey(k)))
+        {
+            if (tripods.FirstOrDefault(t => t.Id == key.TripodId) is { } tripod)
             {
-                _events.Publish(new HeatRayEvent(tripod, ray.IsFiring, ray.IsLeft));
+                _firing[key] = tripod;
+                _events.Publish(new HeatRayEvent(tripod, IsFiring: true, key.IsLeft));
             }
         }
     }

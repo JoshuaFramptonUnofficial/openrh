@@ -15,7 +15,7 @@ internal sealed class PlayersGroup : IRhPlayers
     public RhPlayer? Local => Ask.For("this player", static () => LocalSource() is { } player ? Read(player) : null, null);
 
     public IReadOnlyList<RhPlayer> All => Ask.For<IReadOnlyList<RhPlayer>>("players",
-        static () => Sources().Select(Read).ToArray(), Array.Empty<RhPlayer>());
+        static () => Convert.ReadAll("one of the players", Sources(), Read), Array.Empty<RhPlayer>());
 
     public RhView? View => Ask.For("view", static () =>
     {

@@ -101,7 +101,6 @@ internal sealed class Cookbook
                 siren = _game.Sound.PlayAt(file, e.Place, reach: 400f, loop: true).Value;
             }
         });
-        _game.Events.Subscribe<WorldLeftEvent>(_ => siren?.Stop());
         #endregion
     }
 

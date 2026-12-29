@@ -172,7 +172,8 @@ public interface IRhSay : IRhToolGroup
 
 /// <summary>
 /// Plays the sound files of your mod: WAV, OGG or MP3. The player's master volume counts. A file is read in the background
-/// the first time, so that sound comes a moment later.
+/// the first time, so that sound comes a moment later. Sounds at a place or on something end when the player leaves the world;
+/// <see cref="Play"/> goes on until you stop it.
 /// </summary>
 public interface IRhSound : IRhToolGroup
 {

@@ -12,7 +12,7 @@ internal sealed class AliensGroup : IRhAliens
     public string? Problem => _session.IsWorldReady ? null : "Start or load a game first";
 
     public IReadOnlyList<RhAlien> All => Ask.For<IReadOnlyList<RhAlien>>("aliens",
-        static () => Sources().Select(Read).ToArray(), Array.Empty<RhAlien>());
+        static () => Convert.ReadAll("one of the aliens", Sources(), Read), Array.Empty<RhAlien>());
 
     public IReadOnlyList<RhAlien> Alive => All.Where(static a => a.IsAlive).ToArray();
 

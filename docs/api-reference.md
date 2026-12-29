@@ -922,7 +922,7 @@ What kind of game is running.
 
 `interface IRhSound : IRhToolGroup`
 
-Plays the sound files of your mod: WAV, OGG or MP3. The player's master volume counts. A file is read in the background the first time, so that sound comes a moment later.
+Plays the sound files of your mod: WAV, OGG or MP3. The player's master volume counts. A file is read in the background the first time, so that sound comes a moment later. Sounds at a place or on something end when the player leaves the world; `IRhSound.Play` goes on until you stop it.
 
 | Member | What it does |
 | --- | --- |

@@ -13,6 +13,7 @@ internal sealed class WorldGroup : IRhWorld
     /// <summary>All layers except "Ignore Raycast".</summary>
     private const int SolidLayers = -5;
     private const float StepUp = 2f;
+    private const int MostHits = 2048;
 
     private readonly SessionGroup _session;
     private Il2CppStructArray<RaycastHit>? _hits;
@@ -155,7 +156,15 @@ internal sealed class WorldGroup : IRhWorld
     private bool TryGround(Vector3 point, float up, float down, out RaycastHit ground)
     {
         _hits ??= new Il2CppStructArray<RaycastHit>(32);
-        var count = Physics.RaycastNonAlloc(point + Vector3.up * up, Vector3.down, _hits, up + down, SolidLayers, QueryTriggerInteraction.Ignore);
+        int count;
+
+        // The hits come in no order, so a full list may lack the highest one.
+        while ((count = Physics.RaycastNonAlloc(point + Vector3.up * up, Vector3.down, _hits, up + down, SolidLayers, QueryTriggerInteraction.Ignore)) == _hits.Length
+            && count < MostHits)
+        {
+            _hits = new Il2CppStructArray<RaycastHit>(count * 4);
+        }
+
         var found = false;
         ground = default;
         for (var i = 0; i < count; i++)

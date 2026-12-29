@@ -41,14 +41,18 @@ public sealed class GameModule : OpenRhModule
         Attach(toolbox, "change", () => new ChangeGroup(session, world));
         Attach(toolbox, "say", () => new SayGroup(session));
         Attach(toolbox, "sound", () => _sound = new SoundGroup(_logger));
-        _poller = new EventPoller(context, new GameDetails());
-        context.Events.Subscribe<WorldLeftEvent>(static _ => EventPatches.TripodArrival.Forget());
 
         // Apart, so one of them can fail without the other.
         _soundGuard = new RhFaultGuard("sounds of mods", onTrip: _logger.Error);
         _pollGuard = new RhFaultGuard("events", onTrip: _logger.Error);
         _soundFrame = () => _sound?.Frame();
         _pollFrame = () => _poller.Frame(Time.unscaledTimeAsDouble);
+        _poller = new EventPoller(context, new GameDetails());
+        context.Events.Subscribe<WorldLeftEvent>(_ =>
+        {
+            _sound?.WorldLeft();
+            EventPatches.TripodArrival.Forget();
+        });
     }
 
     public override void OnUpdate()

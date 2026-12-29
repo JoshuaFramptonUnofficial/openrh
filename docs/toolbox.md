@@ -132,7 +132,7 @@ if (sound.Ok)
 }
 ```
 
-`Play` is heard everywhere, `PlayAt` at a place, and `PlayOn` moves with a thing. From `reach` metres away the sound cannot be heard. The first time, a file starts a moment late. Call `Prepare` earlier to avoid this. `IRhPlayingSound` has `Volume` (0 to 1), `IsPlaying` and `Stop`.
+`Play` is heard everywhere, `PlayAt` at a place, and `PlayOn` moves with a thing. From `reach` metres away the sound cannot be heard. The first time, a file starts a moment late. Call `Prepare` earlier to avoid this. When the player leaves the world, `PlayAt` and `PlayOn` end by themselves; `Play` goes on. `IRhPlayingSound` has `Volume` (0 to 1), `IsPlaying` and `Stop`.
 
 ## Timers
 

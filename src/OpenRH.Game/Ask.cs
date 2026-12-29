@@ -125,6 +125,21 @@ internal static class Convert
 
     public static bool IsFinite(this System.Numerics.Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
 
+    /// <summary>Reads each one on its own, so one that is half torn down does not hide the others.</summary>
+    public static IReadOnlyList<TOut> ReadAll<TIn, TOut>(string what, IEnumerable<TIn> sources, Func<TIn, TOut> read) where TOut : class
+    {
+        var all = new List<TOut>();
+        foreach (var source in sources)
+        {
+            if (Ask.For<TOut?>(what, () => read(source), null) is { } one)
+            {
+                all.Add(one);
+            }
+        }
+
+        return all;
+    }
+
     /// <summary>The game's lists come out as interfaces that C# cannot walk through.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static IEnumerable<T> Walk<T>(Il2CppSystem.Collections.Generic.List<T>? list) where T : Il2CppObjectBase
