@@ -142,7 +142,7 @@ public sealed class ModuleDispatcherTests
         Assert.Equal(20, healthy.Updates);
         Assert.Equal(2, logger.Lines.Count);
         Assert.Contains("broken.OnUpdate", logger.Lines[0]);
-        Assert.Contains("disabled itself", logger.Lines[1]);
+        Assert.Contains("off until the game restarts", logger.Lines[1]);
     }
 
     [Fact]

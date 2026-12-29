@@ -8,6 +8,9 @@ public interface IRhEventBus
 
     /// <summary>Sends an event to everyone who subscribed to its type. The type may be your mod's own.</summary>
     void Publish<TEvent>(TEvent payload);
+
+    /// <summary>True when somebody subscribed to this type. Ask before you build an event that is a lot of work.</summary>
+    bool HasSubscribers<TEvent>() => true;
 }
 
 /// <summary>
@@ -77,6 +80,15 @@ public sealed class RhEventBus : IRhEventBus
         }
     }
 
+    /// <inheritdoc/>
+    public bool HasSubscribers<TEvent>()
+    {
+        lock (_gate)
+        {
+            return _handlers.TryGetValue(typeof(TEvent), out var list) && list.Count > 0;
+        }
+    }
+
     private void Unsubscribe(Type key, Delegate handler)
     {
         lock (_gate)
@@ -119,16 +131,16 @@ public sealed record SceneLoadedEvent(int BuildIndex, string SceneName);
 public sealed record SceneUnloadedEvent(int BuildIndex, string SceneName);
 
 /// <summary>A tripod has finished coming out of the ground and its AI takes over.</summary>
-/// <param name="TripodController">Always null today. Start from <paramref name="RiseManager"/>.</param>
+/// <param name="TripodController">The game's <c>TripodAIController</c> of that tripod.</param>
 /// <param name="RiseManager">The game's <c>TripodRiseManager</c> of that tripod.</param>
 public sealed record TripodRiseFinishedEvent(object? TripodController, object? RiseManager);
 
 /// <summary>A tripod turns into an Uberpod.</summary>
-/// <param name="TripodController">Always null today. Start from <paramref name="Switcher"/>.</param>
+/// <param name="TripodController">The game's <c>TripodAIController</c> of that tripod.</param>
 /// <param name="Switcher">The game's <c>UberPodSwitcher</c> of that tripod.</param>
 public sealed record UberpodConvertedEvent(object? TripodController, object? Switcher);
 
 /// <summary>The snake-like body of a probe was built.</summary>
-/// <param name="ProbeLogic">Always null today. Start from <paramref name="RigBinder"/>.</param>
-/// <param name="RigBinder">The game's <c>ProbeSnakeRigBinder</c> of that probe.</param>
+/// <param name="ProbeLogic">The game's <c>ProbeSnakeAgent</c> of that probe.</param>
+/// <param name="RigBinder">Always null: the game has no such object. Use <paramref name="ProbeLogic"/>.</param>
 public sealed record ProbeBuiltEvent(object? ProbeLogic, object? RigBinder);

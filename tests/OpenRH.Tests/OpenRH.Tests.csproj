@@ -17,8 +17,9 @@
     <ProjectReference Include="..\..\src\OpenRH.Core\OpenRH.Core.csproj" />
   </ItemGroup>
 
-  <!-- The overlay needs a game folder to build; these parts of it do not. -->
+  <!-- The overlay and the toolbox need a game folder to build; these parts of them do not. -->
   <ItemGroup>
+    <Compile Include="..\..\src\OpenRH.Game\Logic\**\*.cs" LinkBase="GameLogic" />
     <Compile Include="..\..\src\OpenRH.Overlay\Logic\**\*.cs" LinkBase="OverlayLogic" />
     <None Include="Fixtures\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

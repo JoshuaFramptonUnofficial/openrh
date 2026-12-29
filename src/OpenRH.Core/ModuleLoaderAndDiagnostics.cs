@@ -5,6 +5,7 @@ using System.Text.Json;
 using MelonLoader;
 using OpenRH.API;
 using OpenRH.API.Diagnostics;
+using OpenRH.API.Patching;
 
 namespace OpenRH.Core;
 
@@ -15,33 +16,48 @@ internal sealed record LoadedModuleRecord(
 
 internal sealed class OpenRhModuleLoader
 {
+    // First, so the toolbox is there when the other modules start.
+    private const string ToolboxFile = "OpenRH.Game.dll";
+
     private readonly IRhContext _context;
     private readonly IRhLogger _logger;
+    private readonly ModuleBook _book;
+    private readonly Func<string, bool> _isDisabled;
     private readonly List<LoadedModuleRecord> _records = new();
+    private readonly List<Candidate> _candidates = new();
 
-    public OpenRhModuleLoader(IRhContext context, IRhLogger logger)
+    public OpenRhModuleLoader(IRhContext context, IRhLogger logger, ModuleBook? book = null, Func<string, bool>? isDisabled = null)
     {
         _context = context;
         _logger = logger;
-        Dispatcher = new ModuleDispatcher(logger);
+        _book = book ?? new ModuleBook();
+        _isDisabled = isDisabled ?? (_ => false);
+        Dispatcher = new ModuleDispatcher(logger, _book);
     }
+
+    private sealed record Candidate(Type Type, OpenRhModuleAttribute Metadata, Assembly Assembly, string? DllSha256);
 
     public IReadOnlyList<LoadedModuleRecord> Modules => _records;
     public ModuleDispatcher Dispatcher { get; }
 
-    public void DiscoverAndInitialize(string openRhModsDirectory)
+    /// <summary>
+    /// Finds all modules, then starts them. In between, <paramref name="leaveOut"/> sees the ones that would run and
+    /// returns those that must not.
+    /// </summary>
+    public void DiscoverAndInitialize(string openRhModsDirectory, Func<IReadOnlyList<NotedModule>, IReadOnlyList<NotedModule>>? leaveOut = null)
     {
-        var assembliesToScan = new HashSet<Assembly>();
+        var assembliesToScan = new List<Assembly>();
 
         // 1. Dedicated pure-OpenRH module directory: Mods/OpenRH/*.dll
         if (Directory.Exists(openRhModsDirectory))
         {
-            foreach (var dllPath in Directory.GetFiles(openRhModsDirectory, "*.dll", SearchOption.TopDirectoryOnly))
+            foreach (var dllPath in Directory.GetFiles(openRhModsDirectory, "*.dll", SearchOption.TopDirectoryOnly)
+                         .OrderBy(f => !string.Equals(Path.GetFileName(f), ToolboxFile, StringComparison.OrdinalIgnoreCase))
+                         .ThenBy(f => f, StringComparer.OrdinalIgnoreCase))
             {
                 try
                 {
-                    var asm = Assembly.LoadFrom(dllPath);
-                    assembliesToScan.Add(asm);
+                    assembliesToScan.Add(Assembly.LoadFrom(dllPath));
                 }
                 catch (Exception ex)
                 {
@@ -59,9 +75,86 @@ internal sealed class OpenRhModuleLoader
             }
         }
 
-        foreach (var asm in assembliesToScan)
+        foreach (var asm in assembliesToScan.Distinct())
         {
             ScanAssembly(asm);
+        }
+
+        StartCandidates(leaveOut);
+    }
+
+    internal void StartCandidates(Func<IReadOnlyList<NotedModule>, IReadOnlyList<NotedModule>>? leaveOut = null)
+    {
+        var willRun = _candidates.Where(c => !_isDisabled(c.Metadata.Id)).ToList();
+        IReadOnlyList<NotedModule> leftOut = Array.Empty<NotedModule>();
+        try
+        {
+            leftOut = leaveOut?.Invoke(willRun.Select(c => new NotedModule(c.Metadata.Id, c.Metadata.Name, c.DllSha256)).ToArray()) ?? leftOut;
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn($"The note about this start could not be made: {ex.Message}");
+        }
+
+        foreach (var candidate in _candidates)
+        {
+            var meta = candidate.Metadata;
+            if (!willRun.Contains(candidate))
+            {
+                _logger.Info($"Module '{meta.Id}' is switched off (DisabledModules in OpenRH.cfg).");
+                Record(candidate, null, "Disabled", null);
+            }
+            else if (leftOut.Any(m => m.Id == meta.Id))
+            {
+                _logger.Warn($"Module '{meta.Id}' is left out: the game did not reach the menu twice in a row, and it is new or changed since it last did.");
+                Record(candidate, null, "Disabled", "Left out, because the game did not reach the menu twice in a row and this mod is new or changed.");
+            }
+            else
+            {
+                Start(candidate);
+            }
+        }
+
+        _candidates.Clear();
+    }
+
+    private void Record(Candidate candidate, OpenRhModule? instance, string status, string? note)
+    {
+        var meta = candidate.Metadata;
+        _records.Add(new LoadedModuleRecord(
+            meta,
+            instance,
+            new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, status, note) { DllSha256 = candidate.DllSha256 }));
+    }
+
+    private void Start(Candidate candidate)
+    {
+        var meta = candidate.Metadata;
+        var meter = _book.Of(meta.Id);
+        var before = _book.Enter(meter);
+        try
+        {
+            var instance = (OpenRhModule?)Activator.CreateInstance(candidate.Type);
+            if (instance is null)
+            {
+                throw new InvalidOperationException($"Could not instantiate '{candidate.Type.FullName}'.");
+            }
+
+            instance.OnInitialize(_context);
+            _context.Patches.RegisterAll(meta.Id, candidate.Assembly);
+            Dispatcher.Add(meta.Id, instance);
+
+            _logger.Info($"Loaded OpenRH module '{meta.Name}' ({meta.Id} v{meta.Version}) by {meta.Author}.");
+            Record(candidate, instance, "Active", null);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"Failed to initialize module '{meta.Id}': {ex}");
+            Record(candidate, null, "Error", ex.Message);
+        }
+        finally
+        {
+            _book.Leave(before);
         }
     }
 
@@ -195,32 +288,9 @@ internal sealed class OpenRhModuleLoader
                 continue;
             }
 
-            try
-            {
-                var instance = (OpenRhModule?)Activator.CreateInstance(type);
-                if (instance is null)
-                {
-                    throw new InvalidOperationException($"Could not instantiate '{type.FullName}'.");
-                }
-
-                instance.OnInitialize(_context);
-                _context.Patches.RegisterAll(meta.Id, asm);
-                Dispatcher.Add(meta.Id, instance);
-
-                _logger.Info($"Loaded OpenRH module '{meta.Name}' ({meta.Id} v{meta.Version}) by {meta.Author}.");
-                _records.Add(new LoadedModuleRecord(
-                    meta,
-                    instance,
-                    new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, "Active") { DllSha256 = dllSha256 }));
-            }
-            catch (Exception ex)
-            {
-                _logger.Error($"Failed to initialize module '{meta.Id}': {ex}");
-                _records.Add(new LoadedModuleRecord(
-                    meta,
-                    null,
-                    new ModuleSummary(meta.Id, meta.Name, meta.Version, meta.Author, "Error", ex.Message) { DllSha256 = dllSha256 }));
-            }
+            // Before it starts, because it subscribes to events and starts timers right away.
+            _book.Register(asm, meta.Id);
+            _candidates.Add(new Candidate(type, meta, asm, dllSha256));
         }
     }
 }
@@ -229,8 +299,13 @@ internal sealed class OpenRhModuleLoader
 internal sealed class LoadedMods : IRhLoadedMods
 {
     private readonly OpenRhModuleLoader _loader;
+    private readonly ISafePatchRegistry _patches;
+    private readonly ModuleBook _book;
+    private readonly OpenRhConfig _config;
+    private readonly StartNotes _notes;
 
-    public LoadedMods(OpenRhModuleLoader loader) => _loader = loader;
+    public LoadedMods(OpenRhModuleLoader loader, ISafePatchRegistry patches, ModuleBook book, OpenRhConfig config, StartNotes notes) =>
+        (_loader, _patches, _book, _config, _notes) = (loader, patches, book, config, notes);
 
     public static string HostName => $"MelonLoader {MelonLoader.Properties.BuildInfo.Version}";
 
@@ -241,6 +316,53 @@ internal sealed class LoadedMods : IRhLoadedMods
     public IReadOnlyList<ModuleSummary> Modules => _loader.Modules.Select(m => m.Summary).ToArray();
     public IReadOnlyList<string> LegacyMelonMods => LegacyMods();
     public string RuntimeHost => HostName;
+    public ModuleTime? TimeOf(string moduleId) => _book.TimeOf(moduleId);
+    public bool RunsNextStart(string moduleId) => !_config.IsModuleDisabled(moduleId);
+
+    public void SetRunsNextStart(string moduleId, bool runs)
+    {
+        _config.SetModuleDisabled(moduleId, !runs);
+        if (runs)
+        {
+            _notes.Trust(new[] { moduleId });
+        }
+    }
+
+    public IReadOnlyList<ModuleOverlap> Overlaps => FindOverlaps(_patches.Results);
+    public CrashSuspicion? Suspicion => _notes.Suspicion;
+    public IReadOnlyList<string> LeftOut { get; internal set; } = Array.Empty<string>();
+
+    public void AnswerSuspicion(bool leaveOff, bool askAgain)
+    {
+        if (_notes.Suspicion is { } suspicion)
+        {
+            if (leaveOff)
+            {
+                foreach (var id in suspicion.ModuleIds)
+                {
+                    _config.SetModuleDisabled(id, true);
+                }
+
+                _notes.Answered();
+            }
+            else
+            {
+                _notes.Trust(suspicion.ModuleIds);
+            }
+        }
+
+        if (!askAgain)
+        {
+            _config.AskAfterCrash = false;
+        }
+    }
+
+    internal static IReadOnlyList<ModuleOverlap> FindOverlaps(IEnumerable<SafePatchResult> patches) => patches
+        .Where(p => p.State is PatchState.Applied or PatchState.AppliedUncheckedBuild && p.ResolvedTarget is not null)
+        .GroupBy(p => p.ResolvedTarget!, StringComparer.Ordinal)
+        .Select(g => new ModuleOverlap(g.Key, g.Select(p => p.ModuleId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()))
+        .Where(o => o.ModuleIds.Count > 1)
+        .ToArray();
 }
 
 internal static class DiagnosticsTools

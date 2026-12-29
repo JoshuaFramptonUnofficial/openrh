@@ -370,7 +370,7 @@ public sealed class CoreFaultIsolationTests
         try
         {
             File.WriteAllText(path, $"[OpenRH]\n{line}\n");
-            var ids = OpenRhConfig.ReadDisabledPatchesText(path, new NullLogger());
+            var ids = OpenRhConfig.ReadListWrittenAsText(path, "DisabledPatches", new NullLogger());
             Assert.Equal(expected, ids is null ? null : string.Join("|", ids));
         }
         finally

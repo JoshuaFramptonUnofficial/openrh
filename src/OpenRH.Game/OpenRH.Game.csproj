@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The toolbox and the events: everything of OpenRH that asks the game's own classes, apart from the overlay.
+       Not in OpenRH.sln, for the same reason as the overlay: it needs the interop assemblies of an installed game. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>OpenRH.Game</AssemblyName>
+    <RootNamespace>OpenRH.Game</RootNamespace>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\The War of the Worlds Red Horizon</GameDir>
+    <Il2CppDir>$(GameDir)\MelonLoader\Il2CppAssemblies</Il2CppDir>
+  </PropertyGroup>
+
+  <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(Il2CppDir)\Assembly-CSharp.dll')"
+           Text="No interop assemblies in '$(Il2CppDir)'. Set GameDir to a game folder where OpenRH has run once." />
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenRH.API\OpenRH.API.csproj" Private="false" />
+  </ItemGroup>
+
+  <!-- Shared source, so neither of the two needs the other. -->
+  <ItemGroup>
+    <Compile Include="..\OpenRH.Overlay\CompilerAttributes.cs" LinkBase="Shared" />
+    <Compile Include="..\OpenRH.Overlay\Logic\Audio\*.cs" LinkBase="Shared\Audio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="$(MelonLoaderNet6Dir)/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(MelonLoaderNet6Dir)/Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(Il2CppDir)\Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(Il2CppDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(Il2CppDir)\Il2CppEnviro3.Runtime.dll" Private="false" />
+    <Reference Include="$(Il2CppDir)\Il2CppMirror.dll" Private="false" />
+    <Reference Include="$(Il2CppDir)\Il2CppPolymindGames.dll" Private="false" />
+    <Reference Include="$(Il2CppDir)\Il2CppWotW.ModContracts.dll" Private="false" />
+    <Reference Include="$(Il2CppDir)\UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="$(Il2CppDir)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(Il2CppDir)\UnityEngine.PhysicsModule.dll" Private="false" />
+  </ItemGroup>
+</Project>

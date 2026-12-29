@@ -6,6 +6,7 @@ using OpenRH.API.Game;
 using OpenRH.API.Overlay;
 using OpenRH.API.Patching;
 using OpenRH.API.Settings;
+using OpenRH.API.Toolbox;
 
 namespace OpenRH.API;
 
@@ -110,6 +111,34 @@ public interface IRhContext
 
     /// <summary>What is loaded in this session, for display. Complete once OnGameReady runs.</summary>
     IRhLoadedMods Loaded => RhNoLoadedMods.Instance;
+
+    // The toolbox. Each group works or fails on its own.
+    /// <summary>What kind of game is running: main menu, alone, host or guest, paused.</summary>
+    IRhSession Session => RhToolbox.Empty.Session;
+
+    /// <summary>The people who play, and where this player looks.</summary>
+    IRhPlayers Players => RhToolbox.Empty.Players;
+
+    /// <summary>The tripods in the world.</summary>
+    IRhTripods Tripods => RhToolbox.Empty.Tripods;
+
+    /// <summary>The aliens outside of their tripods.</summary>
+    IRhAliens Aliens => RhToolbox.Empty.Aliens;
+
+    /// <summary>Time, weather and ground.</summary>
+    IRhWorld World => RhToolbox.Empty.World;
+
+    /// <summary>Changes the world: time, weather, vehicles, tripods, items. Only the host can.</summary>
+    IRhChange Change => RhToolbox.Empty.Change;
+
+    /// <summary>Messages in the game's chat.</summary>
+    IRhSay Say => RhToolbox.Empty.Say;
+
+    /// <summary>Plays the sound files of your mod.</summary>
+    IRhSound Sound => RhToolbox.Empty.Sound;
+
+    /// <summary>Runs something later, or again and again.</summary>
+    IRhTimers Timers => RhNoTimers.Instance;
 
     /// <summary>A log of your own. Its lines carry <paramref name="scope"/> as their source.</summary>
     IRhLogger CreateLogger(string scope);

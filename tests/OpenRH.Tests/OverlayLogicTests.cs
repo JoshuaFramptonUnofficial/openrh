@@ -156,3 +156,54 @@ public sealed class OverlayPageTests
         Assert.Equal("2", Assert.IsType<RhText>(Assert.Single(page.Controls)).Text());
     }
 }
+
+public sealed class QuestionTests
+{
+    private sealed class Mods : IRhLoadedMods
+    {
+        public IReadOnlyList<ModuleSummary> Modules => Array.Empty<ModuleSummary>();
+        public IReadOnlyList<string> LegacyMelonMods => Array.Empty<string>();
+        public string RuntimeHost => string.Empty;
+        public CrashSuspicion? Suspicion { get; init; }
+        public IReadOnlyList<string> LeftOut { get; init; } = Array.Empty<string>();
+        public List<(bool LeaveOff, bool AskAgain)> Answers { get; } = new();
+        public void AnswerSuspicion(bool leaveOff, bool askAgain) => Answers.Add((leaveOff, askAgain));
+    }
+
+    [Fact]
+    public void NothingHappened_NothingToAsk() => Assert.Null(Question.After(new Mods()));
+
+    [Fact]
+    public void Suspicion_NamesTheModsAndPassesTheAnswerOn()
+    {
+        var mods = new Mods { Suspicion = new CrashSuspicion(new[] { "a.b", "c.d" }, new[] { "Lamps", "Fog" }, new[] { "some.wotwmod" }) };
+        var question = Question.After(mods)!;
+
+        Assert.Contains("Lamps and Fog", question.Text);
+        Assert.Contains("some.wotwmod", question.Note);
+        foreach (var (_, chosen) in question.Answers)
+        {
+            chosen();
+        }
+
+        Assert.Equal(new[] { (true, true), (false, true), (false, false) }, mods.Answers);
+    }
+
+    [Fact]
+    public void LeftOutMods_AreToldFirst()
+    {
+        var question = Question.After(new Mods { LeftOut = new[] { "Lamps" }, Suspicion = new CrashSuspicion(new[] { "c.d" }, new[] { "Fog" }, Array.Empty<string>()) })!;
+
+        Assert.Contains("Lamps", question.Text);
+        Assert.Single(question.Answers);
+    }
+
+    [Fact]
+    public void ModuleDetail_TellsTimeAndNextStart()
+    {
+        var running = new ModuleSummary("a.b", "Lamps", "1.0.0", "Someone", "Active");
+        Assert.Equal("By Someone. Running. Takes 0.13 ms of a frame, 2.5 ms at worst.", PlainWords.ModuleDetail(running, new ModuleTime(0.126, 2.5), true));
+        Assert.Equal("By Someone. Running. Off from the next start of the game.", PlainWords.ModuleDetail(running, null, false));
+        Assert.Equal("By Someone. Switched off. On again from the next start of the game.", PlainWords.ModuleDetail(running with { Status = "Disabled" }, null, true));
+    }
+}

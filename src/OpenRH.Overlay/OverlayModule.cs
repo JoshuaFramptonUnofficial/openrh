@@ -39,6 +39,8 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
     private bool _escape;
     private bool _toldGameWeType;
     private KeyPrompt? _prompt;
+    private Question? _question;
+    private Question? _toAsk;
     private float _secondsInMenu;
 
     public bool IsOpen { get; private set; }
@@ -79,6 +81,7 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
         _window = new OverlayWindow(context, registry, _logger);
         _window.CloseRequested += Close;
         _window.PromptAnswered += () => AnswerPrompt(useCandidate: true);
+        _window.QuestionAnswered += Close;
         _lock = new InputLock(_logger);
         _lock.Escape += () => _escape = true;
         _draw = () => Remember(Draw);
@@ -98,6 +101,7 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
     public override void OnGameReady(IRhContext context)
     {
         _guard.CheckListed();
+        _toAsk = Question.After(context.Loaded);
         _sounds?.Start();
     }
 
@@ -142,6 +146,11 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
                 _prompt = new KeyPrompt(_key.Value, combo => KeyAdvice.Warn(combo) ?? KeyAdvice.Clash(combo, OtherPages()));
                 Open();
             }
+            else if (_toAsk is not null && _keyChosen.Value && !IsBroken && inMenu)
+            {
+                (_question, _toAsk) = (_toAsk, null);
+                Open();
+            }
 
             return;
         }
@@ -165,6 +174,13 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
             else if (Keys.PressedCombination() is { } combo && _prompt.Press(combo))
             {
                 AnswerPrompt(useCandidate: true);
+            }
+        }
+        else if (_question is not null)
+        {
+            if (escape)
+            {
+                Close();
             }
         }
         else if (_window.Capturing is { } control)
@@ -214,7 +230,7 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
     // Questions and news wait for this: the menu's first frames take seconds and nobody is watching yet.
     private bool IsMenuReady()
     {
-        if (_keyChosen.Value && _guard.News.Count == 0)
+        if (_keyChosen.Value && _guard.News.Count == 0 && _toAsk is null)
         {
             return false;
         }
@@ -263,6 +279,10 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
             {
                 _window.DrawKeyPrompt(_prompt);
             }
+            else if (IsOpen && _question is not null)
+            {
+                _window.DrawQuestion(_question);
+            }
             else if (IsOpen)
             {
                 _window.DrawPanel();
@@ -297,6 +317,7 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
 
         IsOpen = false;
         _prompt = null;
+        _question = null;
         _lock.Release();
         SetTyping(false);
         _window.Closed();

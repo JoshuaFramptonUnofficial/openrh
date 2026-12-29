@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using MelonLoader;
 using MelonLoader.InternalUtils;
@@ -11,11 +12,12 @@ using OpenRH.API.Game;
 using OpenRH.API.Overlay;
 using OpenRH.API.Patching;
 using OpenRH.API.Settings;
+using OpenRH.API.Toolbox;
 using OpenRH.Core.StartWindow;
 
 namespace OpenRH.Core;
 
-internal sealed class OpenRhContext : IRhContext
+internal sealed class OpenRhContext : IRhContext, IRhToolboxHost
 {
     public OpenRhContext(
         IRhGameInfo game,
@@ -24,7 +26,8 @@ internal sealed class OpenRhContext : IRhContext
         IRhComponentRegistry components,
         IRhAssetLoader assets,
         IRhSettingsStore settings,
-        IRhOverlay overlay)
+        IRhOverlay overlay,
+        IRhTimers timers)
     {
         Game = game;
         Patches = patches;
@@ -33,6 +36,7 @@ internal sealed class OpenRhContext : IRhContext
         Assets = assets;
         Settings = settings;
         Overlay = overlay;
+        Timers = timers;
     }
 
     public Version ApiVersion => OpenRhVersion.Current;
@@ -44,6 +48,18 @@ internal sealed class OpenRhContext : IRhContext
     public IRhSettingsStore Settings { get; }
     public IRhOverlay Overlay { get; }
     public IRhLoadedMods Loaded { get; internal set; } = RhNoLoadedMods.Instance;
+    public IRhTimers Timers { get; }
+
+    /// <summary>OpenRH.Game fills it.</summary>
+    public RhToolbox Toolbox { get; } = new();
+    public IRhSession Session => Toolbox.Session;
+    public IRhPlayers Players => Toolbox.Players;
+    public IRhTripods Tripods => Toolbox.Tripods;
+    public IRhAliens Aliens => Toolbox.Aliens;
+    public IRhWorld World => Toolbox.World;
+    public IRhChange Change => Toolbox.Change;
+    public IRhSay Say => Toolbox.Say;
+    public IRhSound Sound => Toolbox.Sound;
     public IRhLogger CreateLogger(string scope) => new MelonRhLogger(scope);
 }
 
@@ -53,17 +69,21 @@ internal sealed class OpenRhContext : IRhContext
 /// </summary>
 public sealed class OpenRhCorePlugin : MelonPlugin
 {
-    private const string CoreModuleId = "openrh.core";
-
     // Kept with the overlay's settings, where its page shows it. The overlay loads too late to read it for us.
     private const string OverlayModuleId = "openrh.overlay";
     private const string PleaseWaitKey = "PleaseWaitWindow";
+    private const string MainMenuScene = "MainMenu";
 
     private MelonRhLogger _logger = null!;
     private OpenRhConfig _config = null!;
     private OpenRhContext _context = null!;
     private OpenRhModuleLoader _moduleLoader = null!;
     private MelonSettingsStore _settings = null!;
+    private ModuleBook _book = null!;
+    private ModuleTimers _timers = null!;
+    private StartNotes _notes = null!;
+    private LoadedMods _loaded = null!;
+    private long _lastFrame;
     private StartWatcher? _startWatcher;
     private string _openRhRoot = string.Empty;
     private string _startedAtUtc = string.Empty;
@@ -113,7 +133,10 @@ public sealed class OpenRhCorePlugin : MelonPlugin
             unityVersion,
             activeModIds);
 
-        var events = new RhEventBus(err => _logger.Error(err));
+        _book = new ModuleBook();
+        _timers = new ModuleTimers(_book, _logger);
+        _notes = new StartNotes(_openRhRoot, _logger);
+        var events = new ModuleEventBus(_book, _logger);
         var patchEngine = new HarmonySafePatchEngine();
         var patches = new SafePatchCoordinator(
             patchEngine,
@@ -129,9 +152,10 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         var components = new Il2CppComponentRegistry();
         var assets = new UnityAssetLoader(Path.Combine(openRhModsDir, "Assets"));
 
-        _context = new OpenRhContext(gameInfo, patches, events, components, assets, _settings, new RhOverlayRegistry());
-        _moduleLoader = new OpenRhModuleLoader(_context, _logger);
-        _context.Loaded = new LoadedMods(_moduleLoader);
+        _context = new OpenRhContext(gameInfo, patches, events, components, assets, _settings, new RhOverlayRegistry(), _timers);
+        _moduleLoader = new OpenRhModuleLoader(_context, _logger, _book, _config.IsModuleDisabled);
+        _loaded = new LoadedMods(_moduleLoader, patches, _book, _config, _notes);
+        _context.Loaded = _loaded;
         OpenRhRuntime.Initialize(_context);
 
         _logger.Info(
@@ -168,9 +192,8 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         OpenRhBranding.ApplyConsoleTitle();
         var openRhModsDir = Path.Combine(MelonEnvironment.ModsDirectory, "OpenRH");
 
-        WireCoreLifecycleHooks();
         FlushSessionReport();
-        _moduleLoader.DiscoverAndInitialize(openRhModsDir);
+        _moduleLoader.DiscoverAndInitialize(openRhModsDir, NoteStart);
         FlushSessionReport();
         _moduleLoader.NotifyGameReady();
         _context.Events.Publish(new GameReadyEvent(_context.Game.SteamBuildId, _context.Game.UnityVersion));
@@ -189,12 +212,37 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         FlushSessionReport();
     }
 
+    // Before the first module runs, so the note is there whatever happens next.
+    private IReadOnlyList<NotedModule> NoteStart(IReadOnlyList<NotedModule> modules)
+    {
+        var dataMods = _context.Game.ActiveDataModIds.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToArray();
+        var leftOut = _notes.Begin(_startedAtUtc, modules, dataMods, _config.AskAfterCrash);
+        foreach (var module in leftOut)
+        {
+            _config.SetModuleDisabled(module.Id, true);
+        }
+
+        _loaded.LeftOut = leftOut.Select(m => m.Name).ToArray();
+        return leftOut;
+    }
+
+    private void Frame()
+    {
+        _book.EndFrame();
+        var now = Stopwatch.GetTimestamp();
+        var seconds = _lastFrame == 0 ? 0 : (now - _lastFrame) / (double)Stopwatch.Frequency;
+        _lastFrame = now;
+        _timers.Frame(seconds, _context.Session.IsPaused);
+    }
+
     private void WireMelonEvents()
     {
+        _context.Events.Subscribe<WorldLeftEvent>(_ => _timers.WorldLeft());
         var dispatch = _moduleLoader.Dispatcher;
         MelonEvents.OnUpdate.Subscribe(() =>
         {
             _startWatcher?.Frame();
+            Frame();
             dispatch.Update();
             _settings.FlushDue();
         });
@@ -205,6 +253,11 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         MelonEvents.OnSceneWasLoaded.Subscribe((buildIndex, sceneName) =>
         {
             _startWatcher?.SceneLoaded();
+            if (sceneName == MainMenuScene)
+            {
+                _notes.ReachedMenu();
+            }
+
             _context.Events.Publish(new SceneLoadedEvent(buildIndex, sceneName ?? string.Empty));
             dispatch.SceneLoaded(buildIndex, sceneName ?? string.Empty);
 
@@ -225,16 +278,10 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         {
             _startWatcher?.Stop();
             _moduleLoader.NotifyShutdown();
+            _notes.ClosedNormally();
             _settings.FlushAll();
             FlushSessionReport();
         });
-    }
-
-    private void WireCoreLifecycleHooks()
-    {
-        // Safe core event hooks (CoreEventPatches below) — if a game update renames one of these
-        // methods, SafePatch disables only that hook and logs it cleanly.
-        _context.Patches.RegisterAll(CoreModuleId, typeof(OpenRhCorePlugin).Assembly);
     }
 
     private void FlushSessionReport()
@@ -279,40 +326,6 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         catch
         {
             return null;
-        }
-    }
-}
-
-// Declared by attribute so the offline preflight can check them like module patches.
-internal static class CoreEventPatches
-{
-    [RhSafePatch("openrh.core.event.tripod-rise-finished", "TripodRiseManager", "AIGo", 27615308, 27655002, 27696340, 27720280,
-        Description = "Emits TripodRiseFinishedEvent when TripodRiseManager.AIGo hands control to tripod AI.")]
-    internal static class TripodRiseFinished
-    {
-        internal static void Postfix(object __instance)
-        {
-            OpenRhRuntime.Current?.Events.Publish(new TripodRiseFinishedEvent(null, __instance));
-        }
-    }
-
-    [RhSafePatch("openrh.core.event.uberpod-converted", "UberPodSwitcher", "ConvertToUber", 27615308, 27655002, 27696340, 27720280,
-        Description = "Emits UberpodConvertedEvent when a tripod converts to an Uberpod.")]
-    internal static class UberpodConverted
-    {
-        internal static void Postfix(object __instance)
-        {
-            OpenRhRuntime.Current?.Events.Publish(new UberpodConvertedEvent(null, __instance));
-        }
-    }
-
-    [RhSafePatch("openrh.core.event.probe-built", "ProbeSnakeRigBinder", "Build", 27615308, 27655002, 27696340, 27720280,
-        Description = "Emits ProbeBuiltEvent when a probe snake rig is built.")]
-    internal static class ProbeBuilt
-    {
-        internal static void Postfix(object __instance)
-        {
-            OpenRhRuntime.Current?.Events.Publish(new ProbeBuiltEvent(null, __instance));
         }
     }
 }

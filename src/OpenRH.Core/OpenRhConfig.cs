@@ -13,13 +13,16 @@ internal sealed class OpenRhConfig : IRhPatchConfig
     private readonly MelonPreferences_Category _category;
     private readonly MelonPreferences_Entry<bool> _allowUncheckedBuildPatches;
     private readonly MelonPreferences_Entry<List<string>> _disabledPatches;
+    private readonly MelonPreferences_Entry<List<string>> _disabledModules;
+    private readonly MelonPreferences_Entry<bool> _askAfterCrash;
     private readonly MelonPreferences_Entry<bool> _dumpTypesOnStart;
     private readonly MelonPreferences_Entry<List<string>> _dumpTypePrefixes;
 
     public OpenRhConfig(string userDataDir, IRhLogger logger)
     {
         var cfgPath = Path.Combine(userDataDir, "OpenRH.cfg");
-        var disabledAsText = ReadDisabledPatchesText(cfgPath, logger);
+        var disabledAsText = ReadListWrittenAsText(cfgPath, "DisabledPatches", logger);
+        var modulesAsText = ReadListWrittenAsText(cfgPath, "DisabledModules", logger);
         _category = MelonPreferences.CreateCategory("OpenRH", "OpenRH Loader Settings");
         _category.SetFilePath(cfgPath, autoload: true, printmsg: false);
 
@@ -37,6 +40,21 @@ internal sealed class OpenRhConfig : IRhPatchConfig
         {
             _disabledPatches.Value = disabledAsText;
         }
+
+        _disabledModules = _category.CreateEntry(
+            "DisabledModules",
+            new List<string>(),
+            description: "Code mods that stay off, by their id, e.g. [\"yourname.your-mod\"]. The overlay's Mods page switches them.");
+
+        if (modulesAsText is not null)
+        {
+            _disabledModules.Value = modulesAsText;
+        }
+
+        _askAfterCrash = _category.CreateEntry(
+            "AskAfterCrash",
+            true,
+            description: "When the game did not close normally, ask in the main menu about code mods that are new or changed since it last did.");
 
         _dumpTypesOnStart = _category.CreateEntry(
             "DumpTypesOnStart",
@@ -66,17 +84,17 @@ internal sealed class OpenRhConfig : IRhPatchConfig
     }
 
     /// <summary>
-    /// Reads DisabledPatches when it was written as text instead of a list. MelonLoader ignores the
+    /// Reads a list such as DisabledPatches when it was written as text instead. MelonLoader ignores the
     /// wrong type without a word and later saves an empty list over it, losing the kill-switch.
     /// </summary>
-    internal static List<string>? ReadDisabledPatchesText(string cfgPath, IRhLogger logger)
+    internal static List<string>? ReadListWrittenAsText(string cfgPath, string key, IRhLogger logger)
     {
         try
         {
             if (!File.Exists(cfgPath)
                 || !TomlParser.ParseFile(cfgPath).TryGetValue("OpenRH", out var section)
                 || section is not TomlTable table
-                || !table.TryGetValue("DisabledPatches", out var value)
+                || !table.TryGetValue(key, out var value)
                 || value is TomlArray)
             {
                 return null;
@@ -84,17 +102,17 @@ internal sealed class OpenRhConfig : IRhPatchConfig
 
             if (value is not TomlString text)
             {
-                logger.Warn("DisabledPatches in OpenRH.cfg must be a list such as [\"patch.id\"]. No patch was disabled.");
+                logger.Warn($"{key} in OpenRH.cfg must be a list such as [\"the.id\"]. Nothing was disabled by it.");
                 return null;
             }
 
             var ids = text.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-            logger.Warn($"DisabledPatches in OpenRH.cfg should be a list; read the text as: {string.Join(", ", ids)}.");
+            logger.Warn($"{key} in OpenRH.cfg should be a list; read the text as: {string.Join(", ", ids)}.");
             return ids;
         }
         catch (Exception ex)
         {
-            logger.Warn($"OpenRH.cfg could not be read, so DisabledPatches is not in effect: {ex.Message}");
+            logger.Warn($"OpenRH.cfg could not be read, so {key} is not in effect: {ex.Message}");
             return null;
         }
     }
@@ -103,16 +121,41 @@ internal sealed class OpenRhConfig : IRhPatchConfig
     public bool DumpTypesOnStart => _dumpTypesOnStart.Value;
     public IReadOnlyList<string> DumpTypeKeywords => _dumpTypePrefixes.Value ?? new List<string>();
 
-    public bool IsPatchDisabled(string patchId)
+    public bool AskAfterCrash
     {
-        var list = _disabledPatches.Value;
-        if (list is null || list.Count == 0)
+        get => _askAfterCrash.Value;
+        set
         {
-            return false;
+            _askAfterCrash.Value = value;
+            _category.SaveToFile(printmsg: false);
+        }
+    }
+
+    public bool IsPatchDisabled(string patchId) => Contains(_disabledPatches.Value, patchId);
+
+    public bool IsModuleDisabled(string moduleId) => Contains(_disabledModules.Value, moduleId);
+
+    public void SetModuleDisabled(string moduleId, bool disabled)
+    {
+        if (IsModuleDisabled(moduleId) == disabled)
+        {
+            return;
         }
 
-        return list.Any(id => string.Equals(id?.Trim(), patchId, StringComparison.OrdinalIgnoreCase));
+        // A new list, because MelonLoader compares the old value with the new one.
+        var ids = (_disabledModules.Value ?? new List<string>()).Where(id => !Same(id, moduleId)).ToList();
+        if (disabled)
+        {
+            ids.Add(moduleId);
+        }
+
+        _disabledModules.Value = ids;
+        _category.SaveToFile(printmsg: false);
     }
+
+    private static bool Contains(List<string>? ids, string id) => ids is not null && ids.Any(other => Same(other, id));
+
+    private static bool Same(string? a, string b) => string.Equals(a?.Trim(), b, StringComparison.OrdinalIgnoreCase);
 }
 
 internal sealed class MelonSettingsStore : IRhSettingsStore

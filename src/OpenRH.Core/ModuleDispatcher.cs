@@ -5,12 +5,13 @@ using OpenRH.API.Diagnostics;
 namespace OpenRH.Core;
 
 /// <summary>
-/// Forwards Unity's callbacks to the modules that override them. Each module and callback has its own
-/// fault guard. The per-frame callbacks do not allocate.
+/// Forwards Unity's callbacks to the modules that override them. Each module and callback is guarded on its own.
+/// The per-frame callbacks do not allocate.
 /// </summary>
 internal sealed class ModuleDispatcher
 {
     private readonly IRhLogger _logger;
+    private readonly ModuleBook _book;
     private readonly List<Callback> _update = new();
     private readonly List<Callback> _fixedUpdate = new();
     private readonly List<Callback> _lateUpdate = new();
@@ -18,7 +19,7 @@ internal sealed class ModuleDispatcher
     private readonly List<SceneCallback> _sceneLoaded = new();
     private readonly List<SceneCallback> _sceneUnloaded = new();
 
-    public ModuleDispatcher(IRhLogger logger) => _logger = logger;
+    public ModuleDispatcher(IRhLogger logger, ModuleBook? book = null) => (_logger, _book) = (logger, book ?? new ModuleBook());
 
     public void Add(string moduleId, OpenRhModule module)
     {
@@ -57,7 +58,7 @@ internal sealed class ModuleDispatcher
     {
         if (Overrides(module, method))
         {
-            list.Add(new Callback($"{moduleId}.{method}", action, _logger));
+            list.Add(new Callback(action, Guard(moduleId, method)));
         }
     }
 
@@ -65,9 +66,11 @@ internal sealed class ModuleDispatcher
     {
         if (Overrides(module, method))
         {
-            list.Add(new SceneCallback($"{moduleId}.{method}", action, _logger));
+            list.Add(new SceneCallback(action, Guard(moduleId, method)));
         }
     }
+
+    private GuardedCode Guard(string moduleId, string method) => new($"{moduleId}.{method}", _book, _book.Of(moduleId), _logger);
 
     // GetMethods, because a module may also declare its own overload of the same name.
     private static bool Overrides(OpenRhModule module, string method) =>
@@ -79,38 +82,12 @@ internal sealed class ModuleDispatcher
 
     private sealed class Callback
     {
-        private readonly string _name;
         private readonly Action _action;
-        private readonly Action _guarded;
-        private readonly IRhLogger _logger;
-        private readonly RhFaultGuard _guard;
-        private bool _firstErrorLogged;
+        private readonly GuardedCode _code;
 
-        public Callback(string name, Action action, IRhLogger logger)
-        {
-            _name = name;
-            _action = action;
-            _guarded = Invoke;
-            _logger = logger;
-            _guard = new RhFaultGuard(name, onTrip: logger.Error);
-        }
+        public Callback(Action action, GuardedCode code) => (_action, _code) = (action, code);
 
-        public void Run() => _guard.Run(_guarded);
-
-        private void Invoke()
-        {
-            try
-            {
-                _action();
-            }
-            catch (Exception ex) when (!_firstErrorLogged)
-            {
-                // The guard only reports the message, and only after several errors in a row.
-                _firstErrorLogged = true;
-                _logger.Warn($"{_name} threw: {ex}");
-                throw;
-            }
-        }
+        public void Run() => _code.Run(_action);
     }
 
     private sealed class SceneCallback
@@ -119,10 +96,8 @@ internal sealed class ModuleDispatcher
         private int _buildIndex;
         private string _sceneName = string.Empty;
 
-        public SceneCallback(string name, Action<int, string> action, IRhLogger logger)
-        {
-            _inner = new Callback(name, () => action(_buildIndex, _sceneName), logger);
-        }
+        public SceneCallback(Action<int, string> action, GuardedCode code) =>
+            _inner = new Callback(() => action(_buildIndex, _sceneName), code);
 
         public void Run(int buildIndex, string sceneName)
         {

@@ -23,7 +23,7 @@ public interface IRhLogger
 /// <param name="Name">Its name.</param>
 /// <param name="Version">Its version.</param>
 /// <param name="Author">Who made it.</param>
-/// <param name="Status"><c>Active</c>, <c>Dormant</c> (the mod it belongs to is off), <c>IncompatibleVersion</c> (needs a newer OpenRH) or <c>Error</c>.</param>
+/// <param name="Status"><c>Active</c>, <c>Dormant</c> (the mod it belongs to is off), <c>IncompatibleVersion</c> (needs a newer OpenRH), <c>Disabled</c> (the player switched it off, or OpenRH left it out) or <c>Error</c>.</param>
 /// <param name="Note">Why it is not active.</param>
 public sealed record ModuleSummary(
     string Id,
@@ -79,7 +79,48 @@ public interface IRhLoadedMods
 
     /// <summary>The loader underneath and its version.</summary>
     string RuntimeHost { get; }
+
+    /// <summary>How much of each frame the module's callbacks, events and timers take, or null when it is not known. Its patches are not counted.</summary>
+    ModuleTime? TimeOf(string moduleId) => null;
+
+    /// <summary>True when the module will run at the next start of the game.</summary>
+    bool RunsNextStart(string moduleId) => true;
+
+    /// <summary>Switches a module on or off for the next start of the game. For the player's own choice, on OpenRH's page.</summary>
+    void SetRunsNextStart(string moduleId, bool runs)
+    {
+    }
+
+    /// <summary>Methods of the game that more than one module changes. That is allowed, and only a hint when something is odd.</summary>
+    IReadOnlyList<ModuleOverlap> Overlaps => Array.Empty<ModuleOverlap>();
+
+    /// <summary>What OpenRH suspects after the game did not close normally, or null.</summary>
+    CrashSuspicion? Suspicion => null;
+
+    /// <summary>The player's answer to <see cref="Suspicion"/>.</summary>
+    void AnswerSuspicion(bool leaveOff, bool askAgain)
+    {
+    }
+
+    /// <summary>The names of the modules that were left out of this start, because the game did not reach the menu twice in a row.</summary>
+    IReadOnlyList<string> LeftOut => Array.Empty<string>();
 }
+
+/// <summary>How much time a module takes, over the last seconds.</summary>
+/// <param name="AverageMs">Milliseconds of a frame, on average.</param>
+/// <param name="WorstMs">Milliseconds in the worst frame.</param>
+public readonly record struct ModuleTime(double AverageMs, double WorstMs);
+
+/// <summary>A method of the game that more than one module changes.</summary>
+/// <param name="Method">The method.</param>
+/// <param name="ModuleIds">The modules.</param>
+public sealed record ModuleOverlap(string Method, IReadOnlyList<string> ModuleIds);
+
+/// <summary>Modules that are new or changed since the game last closed normally. One of them may be the reason that it did not.</summary>
+/// <param name="ModuleIds">Their ids.</param>
+/// <param name="Names">Their names, in the same order.</param>
+/// <param name="OtherNewMods">The ids of <c>.wotwmod</c> mods that are new too.</param>
+public sealed record CrashSuspicion(IReadOnlyList<string> ModuleIds, IReadOnlyList<string> Names, IReadOnlyList<string> OtherNewMods);
 
 /// <summary>Used by contexts that do not track loaded mods, such as test doubles.</summary>
 public sealed class RhNoLoadedMods : IRhLoadedMods

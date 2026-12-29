@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenRH.API.Diagnostics;
 using OpenRH.API.Patching;
 
@@ -10,6 +11,7 @@ internal static class PlainWords
     {
         "Active" => "Running",
         "Dormant" => "Not running: the game mod it belongs to is turned off",
+        "Disabled" => "Switched off",
         "IncompatibleVersion" => "Not running: it needs a newer OpenRH",
         _ => "Failed to start"
     };
@@ -28,6 +30,32 @@ internal static class PlainWords
             ? text
             : $"{text} {module.Note}";
     }
+
+    /// <summary>The same, with the time it takes and what the next start will do.</summary>
+    public static string ModuleDetail(ModuleSummary module, ModuleTime? time, bool runsNextStart)
+    {
+        var text = ModuleDetail(module);
+        if (module.Status == "Active" && time is { } t)
+        {
+            text += $" Takes {Milliseconds(t.AverageMs)} of a frame, {Milliseconds(t.WorstMs)} at worst.";
+        }
+
+        return (module.Status == "Disabled", runsNextStart) switch
+        {
+            (false, false) => $"{text} Off from the next start of the game.",
+            (true, true) => $"{text} On again from the next start of the game.",
+            _ => text
+        };
+    }
+
+    private static string Milliseconds(double ms) => ms < 0.01
+        ? "less than 0.01 ms"
+        : ms.ToString(ms < 1 ? "0.00" : "0.0", CultureInfo.InvariantCulture) + " ms";
+
+    /// <summary>A, B and C.</summary>
+    public static string Names(IReadOnlyList<string> names) => names.Count < 2
+        ? string.Concat(names)
+        : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
     public static bool IsProblem(PatchState state) => state is not (PatchState.Applied or PatchState.AppliedUncheckedBuild);
 
