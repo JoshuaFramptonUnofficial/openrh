@@ -11,7 +11,7 @@ internal static class OpenRhPage
         context.Overlay.AddPage(OverlayModule.Id, "OpenRH", 40)
             .KeyCombination("Open and close this overlay", key, "One key, or a key together with Ctrl, Shift or Alt. Esc also closes the overlay.")
             .Slider("Text size", textSize, 0.8f, 1.4f, 0.05f, "0%")
-            .Toggle("Please wait window", pleaseWait, "A small window while mods are unpacked or loaded at the start of the game. Works from the next start.")
+            .Toggle("Please wait window", pleaseWait, "A small window while OpenRH gets ready and mods are unpacked or loaded at the start of the game. Works from the next start.")
             .Section("Versions")
             .Text($"OpenRH {OpenRhVersion.CurrentString}, running on {context.Loaded.RuntimeHost}")
             .Text($"Game build {context.Game.SteamBuildId?.ToString() ?? "unknown"}, Unity {context.Game.UnityVersion ?? "unknown"}")

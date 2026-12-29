@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 using OpenRH.Core.StartWindow;
 using Xunit;
 
@@ -75,8 +77,105 @@ public sealed class WaitPlanTests
     }
 }
 
+public sealed class WaitPlanBeforeTheModsTests
+{
+    private const long Start = 5_000;
+    private readonly WaitPlan _plan = new(Start, preparing: true);
+
+    [Fact]
+    public void ARebuild_OpensItAtOnce_EvenWithoutMods()
+    {
+        Assert.True(_plan.ShouldOpen(Start, hasWork: false, rebuild: true));
+        Assert.False(_plan.ShouldOpen(Start, hasWork: true));
+        Assert.True(_plan.ShouldOpen(Start + WaitPlan.QuietMs, hasWork: true));
+    }
+
+    [Fact]
+    public void AfterTheRebuild_OnlyTheModsCount()
+    {
+        _plan.ModsBegin(Start + 150_000);
+        Assert.False(_plan.IsPreparing);
+        Assert.False(_plan.ShouldOpen(Start + 150_000, hasWork: false, rebuild: true));
+        Assert.True(_plan.ShouldOpen(Start + 150_000, hasWork: true, rebuild: true));
+    }
+
+    [Fact]
+    public void TheModsGetTheirWholeTime_AfterALongRebuild()
+    {
+        var end = Start + WaitPlan.LimitMs + 60_000;
+        Assert.False(_plan.IsOver(end));
+        _plan.ModsBegin(end);
+        Assert.False(_plan.IsOver(end + WaitPlan.LimitMs - 1));
+        Assert.True(_plan.IsOver(end + WaitPlan.LimitMs));
+        Assert.True(new WaitPlan(Start, preparing: true).IsOver(Start + WaitPlan.PrepareLimitMs));
+    }
+
+    [Fact]
+    public void AGameThatRunsWithoutTheLoader_ClosesIt()
+    {
+        _plan.GameAnswers(Start, answers: true);
+        _plan.GameAnswers(Start + 5_000, answers: false);
+        _plan.GameAnswers(Start + 6_000, answers: true);
+        _plan.GameAnswers(Start + 6_000 + WaitPlan.RunsWithoutUsMs - 1, answers: true);
+        Assert.False(_plan.IsOver(Start + 20_000));
+        _plan.GameAnswers(Start + 6_000 + WaitPlan.RunsWithoutUsMs, answers: true);
+        Assert.Equal("the game runs without mods", _plan.EndReason);
+    }
+
+    [Fact]
+    public void OnceTheModsLoad_AGameWindowThatAnswersIsNoReason()
+    {
+        _plan.ModsBegin(Start);
+        _plan.GameAnswers(Start, answers: true);
+        _plan.GameAnswers(Start + 60_000, answers: true);
+        Assert.False(_plan.IsOver(Start + 60_000));
+    }
+}
+
+public sealed class RebuildCheckTests : IDisposable
+{
+    private readonly string _game = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "openrh-rebuild-" + Guid.NewGuid().ToString("N"))).FullName;
+
+    public void Dispose() => Directory.Delete(_game, recursive: true);
+
+    [Fact]
+    public void AFirstStart_AndAChangedGame_NeedARebuild()
+    {
+        Assert.False(RebuildCheck.IsNeeded(_game)); // No game here.
+
+        File.WriteAllText(Path.Combine(_game, "GameAssembly.dll"), "one");
+        Assert.True(RebuildCheck.IsNeeded(_game));
+
+        // As in the package: a file without a hash.
+        WriteConfig("UnityVersion = \"6000.7.0\"");
+        Assert.True(RebuildCheck.IsNeeded(_game));
+
+        var hash = Convert.ToHexString(SHA512.HashData(Encoding.ASCII.GetBytes("one")));
+        WriteConfig($"GameAssemblyHash = \"{hash}\"");
+        Assert.False(RebuildCheck.IsNeeded(_game));
+
+        File.WriteAllText(Path.Combine(_game, "GameAssembly.dll"), "two");
+        Assert.True(RebuildCheck.IsNeeded(_game));
+    }
+
+    private void WriteConfig(string line)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_game, "MelonLoader", "Dependencies", "Il2CppAssemblyGenerator")).FullName;
+        File.WriteAllText(Path.Combine(folder, "Config.cfg"), $"[Il2CppAssemblyGenerator]\n{line}\n");
+    }
+}
+
 public sealed class WaitTextTests
 {
+    [Fact]
+    public void OnlyWaitsThatDoNotComeBack_SaySo()
+    {
+        const string once = "This only happens once";
+        Assert.StartsWith(once, WaitText.Rebuilding.Explanation);
+        Assert.StartsWith(once, WaitText.For(new UnpackProgress(1, 2)).Explanation);
+        Assert.DoesNotContain("once", WaitText.For(null).Explanation);
+    }
+
     [Fact]
     public void KnownSize_GivesARoundedDownPercentage()
     {

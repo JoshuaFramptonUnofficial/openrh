@@ -3,7 +3,7 @@ using OpenRH.API.Diagnostics;
 using OpenRH.Core.StartWindow;
 
 // Shows the "please wait" window of the start without the game, on a made-up game folder.
-//   demo               the whole course on the screen, about 25 seconds
+//   demo               the whole course on the screen, about 30 seconds
 //   pictures <folder>  the same course on a desktop nobody sees, with a PNG of each state
 
 var hidden = args.Length == 2 && args[0] == "pictures";
@@ -21,15 +21,14 @@ if (hidden)
 }
 
 var clock = Stopwatch.StartNew();
-var watcher = StartWatcher.Begin(game.Root, hasActiveMods: true, new ConsoleLogger(), hidden ? HiddenDesktop.Enter : null)!;
-Report("begun");
-if (hidden)
-{
-    Thread.Sleep(1_500);
-    Expect(IsOpen(), false, "no window before 2 s");
-}
-
-Thread.Sleep(hidden ? 1_500 : 5_000);
+game.UpdateCode();
+var watcher = Begin();
+Report("begun, after a game update");
+Thread.Sleep(hidden ? 1_000 : 5_000);
+Picture("0-getting-ready");
+game.FinishRebuild();
+watcher.ModsBegin();
+Thread.Sleep(hidden ? 300 : 5_000);
 Picture("1-loading");
 game.UnpackTo(0);
 for (var step = 1; step <= 43; step++)
@@ -72,8 +71,24 @@ if (hidden)
     Direct("7-large-200", WaitText.For(new UnpackProgress(1_330_000_000, 3_085_687_308)), 192);
 }
 
+if (hidden)
+{
+    watcher = Begin();
+    Report("begun, a start like any other");
+    Thread.Sleep(1_500);
+    Expect(IsOpen(), false, "no window before 2 s");
+    Thread.Sleep(1_500);
+    Expect(IsOpen(), true, "window after 2 s, also before the mods' turn");
+    watcher.Stop();
+    Thread.Sleep(800);
+    Expect(IsOpen(), false, "window gone when the game closes");
+}
+
 Thread.Sleep(400); // the watcher's last line
 return Environment.ExitCode;
+
+StartWatcher Begin() =>
+    StartWatcher.Begin(game.Root, game.Root, hasActiveMods: true, new ConsoleLogger(), hidden ? HiddenDesktop.Enter : null)!;
 
 void Report(string text) => Console.WriteLine($"{clock.ElapsedMilliseconds,6} ms  {text}");
 

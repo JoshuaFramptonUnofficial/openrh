@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using OpenRH.Core.StartWindow;
 
 /// <summary>A made-up game folder in the temp directory, with one mod that can be "unpacked" step by step.</summary>
@@ -24,6 +25,17 @@ internal sealed class MadeUpGame : IDisposable
     }
 
     public string Root { get; }
+
+    /// <summary>A game whose code the loader has not read yet, as after an install or an update.</summary>
+    public void UpdateCode() => File.WriteAllText(Path.Combine(Root, "GameAssembly.dll"), Guid.NewGuid().ToString());
+
+    /// <summary>What the loader writes down when it is done.</summary>
+    public void FinishRebuild()
+    {
+        var hash = Convert.ToHexString(SHA512.HashData(File.ReadAllBytes(Path.Combine(Root, "GameAssembly.dll"))));
+        var folder = Directory.CreateDirectory(Path.Combine(Root, "MelonLoader", "Dependencies", "Il2CppAssemblyGenerator")).FullName;
+        File.WriteAllText(Path.Combine(folder, "Config.cfg"), $"[Il2CppAssemblyGenerator]\nGameAssemblyHash = \"{hash}\"\n");
+    }
 
     /// <summary>Grows the unpacked file without writing its content.</summary>
     public void UnpackTo(double share)

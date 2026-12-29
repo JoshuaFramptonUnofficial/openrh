@@ -183,8 +183,10 @@ internal sealed class WaitWindow
     /// </summary>
     private void FollowGame()
     {
-        // Without a game window yet: the main monitor.
-        var monitor = MonitorFromWindow(FindGameWindow(), MONITOR_DEFAULTTOPRIMARY);
+        // Without a game window yet: the main monitor, and above everything. The launcher is in front then,
+        // and behind it nobody would see that the game is starting.
+        var game = FindGameWindow();
+        var monitor = MonitorFromWindow(game, MONITOR_DEFAULTTOPRIMARY);
         if (monitor != _monitor)
         {
             _monitor = monitor;
@@ -192,13 +194,16 @@ internal sealed class WaitWindow
         }
 
         var front = GetForegroundWindow();
-        var above = front == IntPtr.Zero || IsGame(front);
+        var above = game == IntPtr.Zero || front == IntPtr.Zero || IsGame(front);
         if (above != _aboveGame)
         {
             _aboveGame = above;
             SetWindowPos(_window, above ? HWND_TOPMOST : front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
     }
+
+    /// <summary>For the time before the first frame: the game has a window and serves it.</summary>
+    public static bool GameAnswers() => FindGameWindow() is var game && game != IntPtr.Zero && !IsHungAppWindow(game);
 
     private static IntPtr FindGameWindow()
     {

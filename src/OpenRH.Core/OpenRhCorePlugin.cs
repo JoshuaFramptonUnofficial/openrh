@@ -72,8 +72,11 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
     public override void OnPreInitialization()
     {
+        _logger = new MelonRhLogger("OpenRH");
+        _settings = new MelonSettingsStore(MelonEnvironment.UserDataDirectory, _logger);
         OpenRhBranding.ShowOpenRhBanner(OpenRhVersion.CurrentString);
         OpenRhBranding.EnsureLoaderBrandingConfig(MelonEnvironment.UserDataDirectory);
+        BeginStartWatcher();
     }
 
     public override void OnApplicationEarlyStart()
@@ -85,7 +88,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
     {
         OpenRhBranding.ApplyConsoleTitle();
         _startedAtUtc = DateTime.UtcNow.ToString("O");
-        _logger = new MelonRhLogger("OpenRH");
+        _startWatcher?.ModsBegin();
 
         var gameDir = MelonEnvironment.GameRootDirectory;
         var dataDir = MelonEnvironment.UnityGameDataDirectory;
@@ -125,8 +128,6 @@ public sealed class OpenRhCorePlugin : MelonPlugin
 
         var components = new Il2CppComponentRegistry();
         var assets = new UnityAssetLoader(Path.Combine(openRhModsDir, "Assets"));
-        _settings = new MelonSettingsStore(userDataDir, _logger);
-        BeginStartWatcher(activeModIds.Count > 0);
 
         _context = new OpenRhContext(gameInfo, patches, events, components, assets, _settings, new RhOverlayRegistry());
         _moduleLoader = new OpenRhModuleLoader(_context, _logger);
@@ -143,16 +144,17 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         FlushSessionReport();
     }
 
-    // Here, because this is after a possible rebuild of the game's assemblies, which has nothing to do
-    // with mods, and some seconds before the game starts to unpack and load them.
-    private void BeginStartWatcher(bool hasActiveMods)
+    // As early as possible: after an install or a game update the loader now reads the game's code for
+    // some minutes, without a window of any kind, and that looks like a game that does not start.
+    private void BeginStartWatcher()
     {
         try
         {
-            if (_settings.GetOrCreate(OverlayModuleId, PleaseWaitKey, true, "Shows a small window while mods are unpacked or loaded at the start.")
+            if (_settings.GetOrCreate(OverlayModuleId, PleaseWaitKey, true, "Shows a small window while OpenRH gets ready and mods are unpacked or loaded at the start.")
                 && Path.GetDirectoryName(Path.GetDirectoryName(WotWProfileParser.GetDefaultProfilePath())) is { } gameDataDir)
             {
-                _startWatcher = StartWatcher.Begin(gameDataDir, hasActiveMods, _logger);
+                _startWatcher = StartWatcher.Begin(
+                    gameDataDir, MelonEnvironment.GameRootDirectory, WotWProfileParser.TryReadEnabledModIds().Count > 0, _logger);
             }
         }
         catch (Exception ex)

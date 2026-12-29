@@ -6,7 +6,7 @@ namespace OpenRH.API;
 public static class OpenRhVersion
 {
     /// <summary>The version of OpenRH this file belongs to, as text.</summary>
-    public const string CurrentString = "0.3.4";
+    public const string CurrentString = "0.3.5";
 
     /// <summary>The same version, for comparing.</summary>
     public static readonly Version Current = TryParse(CurrentString, out var version) ? version : new Version(0, 0, 0);

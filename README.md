@@ -27,7 +27,7 @@ Mods can add their own pages; see the guide [Settings and overlay pages](docs/se
 
 ## Please Wait Window
 
-With a big `.wotwmod`, the game does not respond for a minute or longer while it starts, and Windows may offer to close it. After two seconds without a frame, OpenRH shows a small window that says what is going on. It shows a percentage only while the game unpacks a new version of a mod and the size is known, never takes the keyboard, and closes at the game's first frame. The overlay's *OpenRH* page switches it off (`PleaseWaitWindow` in `UserData/OpenRH/openrh.overlay.cfg`).
+At the first start and after every game update, the loader reads the game's code for some minutes, before the game has a window at all. And with a big `.wotwmod`, the game does not respond for a minute or longer while it starts, and Windows may offer to close it. OpenRH shows a small window that says what is going on: at once when the game's code has to be read, otherwise after two seconds without a frame. It says so when a wait only happens once. It shows a percentage only while the game unpacks a new version of a mod and the size is known, never takes the keyboard, and closes at the game's first frame. The overlay's *OpenRH* page switches it off (`PleaseWaitWindow` in `UserData/OpenRH/openrh.overlay.cfg`).
 
 To see it without the game (`pictures` puts nothing on the screen and saves a PNG of each state):
 

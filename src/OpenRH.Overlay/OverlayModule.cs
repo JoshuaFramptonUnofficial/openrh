@@ -63,7 +63,7 @@ public sealed class OverlayModule : OpenRhModule, IRhOverlayRenderer
         _textSize = new RhSetting<float>(context.Settings, Id, "TextSize", 1f, "Makes the whole overlay larger or smaller.");
 
         // Only shown here: OpenRH.Core reads it, before any module is loaded. Key and default are the same there.
-        _pleaseWait = new RhSetting<bool>(context.Settings, Id, "PleaseWaitWindow", true, "Shows a small window while mods are unpacked or loaded at the start.");
+        _pleaseWait = new RhSetting<bool>(context.Settings, Id, "PleaseWaitWindow", true, "Shows a small window while OpenRH gets ready and mods are unpacked or loaded at the start.");
         if (!Keys.IsKnown(_key.Value))
         {
             _logger.Warn($"There is no key named '{_key.Value}'. The overlay opens with {DefaultKey}.");
