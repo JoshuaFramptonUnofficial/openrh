@@ -7,6 +7,13 @@ internal sealed record WaitText(string Title, string Explanation, string Progres
 {
     public const string Reassurance = "The game has not crashed, even if Windows says it is not responding. Please do not close it.";
 
+    /// <summary>While the loader reads the game's code, before the game has a window.</summary>
+    public static readonly WaitText Rebuilding = new(
+        "Getting OpenRH ready",
+        "This only happens once after an install or a game update. It can take a few minutes.",
+        string.Empty,
+        null);
+
     public static WaitText For(UnpackProgress? unpacking)
     {
         if (unpacking is null)
@@ -15,7 +22,7 @@ internal sealed record WaitText(string Title, string Explanation, string Progres
         }
 
         const string title = "Unpacking a mod";
-        const string explanation = "Only needed once for each version. It can take a minute or two.";
+        const string explanation = "This only happens once for each version of a mod. It can take a minute or two.";
         if (unpacking.Total is not { } total || total <= 0 || unpacking.Written > total)
         {
             var soFar = unpacking.Written > 0 ? $"{Size(unpacking.Written, unpacking.Written)} so far" : string.Empty;
