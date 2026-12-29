@@ -13,7 +13,7 @@ internal sealed record Question(string Title, string Text, string Note, params (
             var one = mods.LeftOut.Count == 1;
             return new Question(
                 one ? "A mod was left out" : "Some mods were left out",
-                $"The game did not get to this menu twice in a row. So OpenRH started it without the code {(one ? "mod that is" : "mods that are")} new or changed since it last worked: {PlainWords.Names(mods.LeftOut)}.",
+                $"The game closed before or just after this menu twice in a row. So OpenRH started it without the code {(one ? "mod that is" : "mods that are")} new or changed since it last worked: {PlainWords.Names(mods.LeftOut)}.",
                 $"{(one ? "It stays" : "They stay")} off until you switch {(one ? "it" : "them")} on again, on the Mods page.",
                 ("OK", static () => { }));
         }

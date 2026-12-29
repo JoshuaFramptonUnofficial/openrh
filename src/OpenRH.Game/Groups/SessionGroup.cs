@@ -24,7 +24,7 @@ internal sealed class SessionGroup : IRhSession
 
     public bool IsGuest => Ask.For("guest", static () => NetworkClient.active && !NetworkServer.active, false);
 
-    public bool IsAlone => IsHost && !Ask.For("multiplayer", static () => WotWSessionNotifications.IsMultiplayer, false);
+    public bool IsAlone => IsHost && !Ask.For("multiplayer", static () => WotWSessionNotifications.IsMultiplayer, true);
 
     public bool IsPaused => Ask.For("paused", static () => Time.timeScale <= 0f, false);
 

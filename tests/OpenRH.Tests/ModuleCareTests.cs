@@ -60,6 +60,41 @@ public sealed class ModuleCareTests : IDisposable
     }
 
     [Fact]
+    public void ModThePlayerLeavesOff_IsNotGoodAfterwards()
+    {
+        GoodStart(Module("a.old"));
+        Start(out _, Module("a.old"), Module("b.new")).ReachedMenu();
+        var asked = Start(out _, Module("a.old"), Module("b.new"));
+        asked.ReachedMenu();
+        asked.Reject(asked.Suspicion!.ModuleIds);
+        asked.ClosedNormally();
+
+        // Switched on again later, and it goes wrong again.
+        Start(out _, Module("a.old"), Module("b.new")).ReachedMenu();
+        Assert.Equal(new[] { "b.new" }, Start(out _, Module("a.old"), Module("b.new")).Suspicion!.ModuleIds);
+    }
+
+    [Fact]
+    public void TwoModulesInOneDll_FailApart()
+    {
+        var book = new ModuleBook();
+        var timers = new ModuleTimers(book, new Quiet());
+        var (first, second) = (0, 0);
+        var assembly = typeof(ModuleCareTests).Assembly;
+
+        book.BeginStart(assembly, "one");
+        timers.NextFrame(() => first++);
+        book.EndStart(failed: true);
+        book.BeginStart(assembly, "two");
+        timers.NextFrame(() => second++);
+        book.EndStart(failed: false);
+        timers.NextFrame(() => second++);
+        timers.Frame(0.1, isPaused: false);
+
+        Assert.Equal((0, 2), (first, second));
+    }
+
+    [Fact]
     public void ListenersAndTimersOfAModThatFailedToStart_StaySilent()
     {
         var book = new ModuleBook();

@@ -7,6 +7,7 @@ Everything you need to make a code mod for *The War of the Worlds: Red Horizon*.
 | `MyMod/` | A small mod that works. Copy it and make it yours. |
 | `examples/SettingsPage/` | A page in the overlay with saved settings and a key |
 | `examples/LightningBrightness/` | Changes one method of the game, and reacts to an event |
+| `examples/WorldWatch/` | Shows live what OpenRH knows and what happens in the world, and spawns things. Uses none of the game's classes |
 | `examples/SoundPack/` | Sounds and a loading picture, without any code |
 | `openrh/` | What the projects share. For a newer SDK, replace this folder. |
 | `docs/` | The guides, the same as on the website. Begin with `docs/first-mod.md`. |

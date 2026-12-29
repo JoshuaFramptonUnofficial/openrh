@@ -19,7 +19,7 @@ internal sealed class GameDetails : IGameDetails
 
     public bool IsRestoring => Ask.For("restoring a save", static () => SaveManager.Instance != null && SaveManager.Instance.IsRestoring, false);
 
-    public bool WasRestoredCompletely => !Ask.For("restored completely", static () => SaveManager.RestoreIncomplete, false);
+    public bool WasRestoredCompletely => !Ask.For("restored completely", static () => SaveManager.RestoreIncomplete, true);
 
     public bool? IsLocalDead => Ask.For("this player is dead",
         static () => PlayersGroup.LocalSource() is { } player ? player.SbIsDead30 : (bool?)null, null);

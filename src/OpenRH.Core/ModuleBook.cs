@@ -50,6 +50,7 @@ internal sealed class ModuleBook
     private readonly Dictionary<string, ModuleMeter> _meters = new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<long> _now;
     private readonly int _thread = Environment.CurrentManagedThreadId;
+    private (Assembly Assembly, ModuleMeter Meter)? _starting;
     private ModuleMeter? _current;
     private long _since;
     private long _windowEnds;
@@ -60,12 +61,40 @@ internal sealed class ModuleBook
         _windowEnds = _now() + Window;
     }
 
-    /// <summary>An assembly with several modules counts for the first.</summary>
+    /// <summary>An assembly with several modules counts for the first, except for what each sets up while it starts.</summary>
     public void Register(Assembly assembly, string moduleId)
     {
         lock (_gate)
         {
             _owners.TryAdd(assembly, moduleId);
+        }
+    }
+
+    public void BeginStart(Assembly assembly, string moduleId)
+    {
+        var meter = Of(moduleId);
+        lock (_gate)
+        {
+            _owners.TryAdd(assembly, moduleId);
+            _starting = (assembly, meter);
+        }
+    }
+
+    /// <summary>After a failed start, everything the module had set up stays silent.</summary>
+    public void EndStart(bool failed)
+    {
+        lock (_gate)
+        {
+            if (failed && _starting is var (assembly, meter))
+            {
+                meter.IsOff = true;
+                if (_owners.TryGetValue(assembly, out var owner) && owner == meter.ModuleId)
+                {
+                    _owners.Remove(assembly);
+                }
+            }
+
+            _starting = null;
         }
     }
 
@@ -98,6 +127,11 @@ internal sealed class ModuleBook
         string? owner;
         lock (_gate)
         {
+            if (_starting is var (startingAssembly, starting) && startingAssembly == assembly)
+            {
+                return starting;
+            }
+
             _owners.TryGetValue(assembly, out owner);
         }
 

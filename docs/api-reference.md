@@ -159,19 +159,6 @@ Makes components you wrote yourself (MonoBehaviour) known to the game.
 
 ## OpenRH.API.Diagnostics
 
-### CrashSuspicion
-
-`record CrashSuspicion`
-
-Modules that are new or changed since the game last closed normally. One of them may be the reason that it did not.
-
-| Member | What it does |
-| --- | --- |
-| `new CrashSuspicion(IReadOnlyList<string> ModuleIds, IReadOnlyList<string> Names, IReadOnlyList<string> OtherNewMods)` | Modules that are new or changed since the game last closed normally. One of them may be the reason that it did not. |
-| `IReadOnlyList<string> ModuleIds { get; init; }` | Their ids. |
-| `IReadOnlyList<string> Names { get; init; }` | Their names, in the same order. |
-| `IReadOnlyList<string> OtherNewMods { get; init; }` | The ids of `.wotwmod` mods that are new too. |
-
 ### IRhLoadedMods
 
 `interface IRhLoadedMods`
@@ -948,13 +935,13 @@ Plays the sound files of your mod: WAV, OGG or MP3. The player's master volume c
 
 `interface IRhTimers`
 
-Runs something later. Time that the game stands still does not count, and neither does a loading screen. Dispose what you get to call it off.
+Runs something later. Time that the game stands still does not count, and a long hitch counts as a short one. Dispose what you get to call it off.
 
 | Member | What it does |
 | --- | --- |
 | `IDisposable In(Double seconds, Action action, bool untilWorldLeft = false)` | Runs the action once, in that many seconds. With `untilWorldLeft` it is called off when the player leaves the world. |
 | `IDisposable Every(Double seconds, Action action, bool untilWorldLeft = false)` | Runs the action again and again, the first time in that many seconds. An action that keeps failing is called off. |
-| `IDisposable NextFrame(Action action)` | Runs the action once, in the next frame. |
+| `IDisposable NextFrame(Action action)` | Runs the action once, in the next frame, also while the game is paused. May be called from another thread, to get back to the game's own. |
 
 ### IRhToolGroup
 
@@ -965,16 +952,6 @@ A group of the toolbox. When something cannot be known, a question answers with 
 | Member | What it does |
 | --- | --- |
 | `string? Problem { get; }` | Why the group is of no use right now, in words for the player, or null when it is. Fits the `disabledReason` of a button. |
-
-### IRhToolboxHost
-
-`interface IRhToolboxHost`
-
-A context whose toolbox can be filled. For OpenRH itself.
-
-| Member | What it does |
-| --- | --- |
-| `RhToolbox Toolbox { get; }` | The toolbox behind the context's groups. |
 
 ### IRhTripods
 
@@ -1030,21 +1007,6 @@ A part of the day.
 | `Afternoon` | From noon. |
 | `Evening` | The hours before night. |
 | `Night` | From about eight in the evening to six in the morning. |
-
-### RhNoTimers
-
-`class RhNoTimers : IRhTimers`
-
-Timers for contexts without any, such as test doubles: they never run.
-
-| Member | What it does |
-| --- | --- |
-| `new RhNoTimers()` |  |
-| `static RhNoTimers Instance` | The only one there is. |
-| `IDisposable In(Double seconds, Action action, bool untilWorldLeft = false)` | Runs the action once, in that many seconds. With `untilWorldLeft` it is called off when the player leaves the world. |
-| `IDisposable Every(Double seconds, Action action, bool untilWorldLeft = false)` | Runs the action again and again, the first time in that many seconds. An action that keeps failing is called off. |
-| `IDisposable NextFrame(Action action)` | Runs the action once, in the next frame. |
-| `void Dispose()` | Does nothing. |
 
 ### RhPlayer
 
@@ -1136,27 +1098,6 @@ Something in the world, as it was when you asked. It does not change afterwards:
 | `object Component { get; init; }` | The game's own object, for what the toolbox does not offer. It may be gone a moment later. |
 | `float DistanceTo(Vector3 place)` | Metres to another place. |
 
-### RhToolbox
-
-`class RhToolbox`
-
-Holds the groups of the toolbox. The part of OpenRH that knows the game's classes puts them in, each on its own; until then, and when one cannot start, the group answers that it is not available.
-
-| Member | What it does |
-| --- | --- |
-| `new RhToolbox()` |  |
-| `const string Missing` | What a missing group answers. |
-| `static RhToolbox Empty` | A toolbox that answers everything with "not available", for contexts without one, such as test doubles. |
-| `IRhSession Session { get; }` | See `IRhContext.Session`. |
-| `IRhPlayers Players { get; }` | See `IRhContext.Players`. |
-| `IRhTripods Tripods { get; }` | See `IRhContext.Tripods`. |
-| `IRhAliens Aliens { get; }` | See `IRhContext.Aliens`. |
-| `IRhWorld World { get; }` | See `IRhContext.World`. |
-| `IRhChange Change { get; }` | See `IRhContext.Change`. |
-| `IRhSay Say { get; }` | See `IRhContext.Say`. |
-| `IRhSound Sound { get; }` | See `IRhContext.Sound`. |
-| `void Attach(IRhToolGroup group)` | Puts a group in. An object may be several groups at once. |
-
 ### RhTripod
 
 `record RhTripod : RhThing`
@@ -1230,6 +1171,7 @@ These are public because OpenRH's own parts and its tools share them. A mod does
 | Type | What it is |
 | --- | --- |
 | `SafeAssetPath` | Path safety helpers ensuring mod asset lookups cannot escape the module's folder. |
+| `CrashSuspicion` | Modules that are new or changed since the game last closed normally. One of them may be the reason that it did not. |
 | `ModuleSummary` | One module as it is shown to players. |
 | `OpenRhSessionReport` | Structured diagnostic summary written to OpenRH/last-session.json so Redline can attach clean loader/patch state to player bug reports. |
 | `RhNoLoadedMods` | Used by contexts that do not track loaded mods, such as test doubles. |
@@ -1254,3 +1196,6 @@ These are public because OpenRH's own parts and its tools share them. A mod does
 | `PatchSignatureValidator` | Checks Prefix/Postfix/Finalizer parameters against a target using the injection rules of HarmonyX 2.10.2 (the version MelonLoader ships), so mistakes are named before Harmony fails. Anything not clearly wrong is accepted. |
 | `SafePatchCoordinator` | Pure, testable coordinator that verifies target types, method signatures, game-build checks, and kill-switches before handing off to `ISafePatchEngine`. |
 | `IRhPatchConfig` | Global OpenRH patch policy and per-patch kill-switch settings. |
+| `IRhToolboxHost` | A context whose toolbox can be filled. For OpenRH itself. |
+| `RhNoTimers` | Timers for contexts without any, such as test doubles: they never run. |
+| `RhToolbox` | Holds the groups of the toolbox. The part of OpenRH that knows the game's classes puts them in, each on its own; until then, and when one cannot start, the group answers that it is not available. |

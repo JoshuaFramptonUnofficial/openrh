@@ -74,6 +74,9 @@ public sealed class OpenRhCorePlugin : MelonPlugin
     private const string PleaseWaitKey = "PleaseWaitWindow";
     private const string MainMenuScene = "MainMenu";
 
+    // A mod can also end the game in the first moments of the menu. Longer than the overlay waits with its question.
+    private const double SecondsUntilStartIsGood = 10;
+
     private MelonRhLogger _logger = null!;
     private OpenRhConfig _config = null!;
     private OpenRhContext _context = null!;
@@ -84,6 +87,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
     private StartNotes _notes = null!;
     private LoadedMods _loaded = null!;
     private long _lastFrame;
+    private double? _secondsSinceMenu;
     private StartWatcher? _startWatcher;
     private string _openRhRoot = string.Empty;
     private string _startedAtUtc = string.Empty;
@@ -232,6 +236,16 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         var now = Stopwatch.GetTimestamp();
         var seconds = _lastFrame == 0 ? 0 : (now - _lastFrame) / (double)Stopwatch.Frequency;
         _lastFrame = now;
+        if (_secondsSinceMenu is { } since)
+        {
+            _secondsSinceMenu = since + seconds;
+            if (_secondsSinceMenu >= SecondsUntilStartIsGood)
+            {
+                _secondsSinceMenu = null;
+                _notes.ReachedMenu();
+            }
+        }
+
         _timers.Frame(seconds, _context.Session.IsPaused);
     }
 
@@ -255,7 +269,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
             _startWatcher?.SceneLoaded();
             if (sceneName == MainMenuScene)
             {
-                _notes.ReachedMenu();
+                _secondsSinceMenu ??= 0;
                 _timers.WorldLeft();
             }
 
@@ -279,6 +293,11 @@ public sealed class OpenRhCorePlugin : MelonPlugin
         {
             _startWatcher?.Stop();
             _moduleLoader.NotifyShutdown();
+            if (_secondsSinceMenu is not null)
+            {
+                _notes.ReachedMenu();
+            }
+
             _notes.ClosedNormally();
             _settings.FlushAll();
             FlushSessionReport();

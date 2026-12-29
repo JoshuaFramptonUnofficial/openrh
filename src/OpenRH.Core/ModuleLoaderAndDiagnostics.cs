@@ -130,8 +130,11 @@ internal sealed class OpenRhModuleLoader
     private void Start(Candidate candidate)
     {
         var meta = candidate.Metadata;
-        var meter = _book.Of(meta.Id);
-        var before = _book.Enter(meter);
+        var before = _book.Enter(_book.Of(meta.Id));
+        var started = false;
+
+        // First of all, because it subscribes to events and starts timers right away.
+        _book.BeginStart(candidate.Assembly, meta.Id);
         try
         {
             var instance = (OpenRhModule?)Activator.CreateInstance(candidate.Type);
@@ -146,15 +149,16 @@ internal sealed class OpenRhModuleLoader
 
             _logger.Info($"Loaded OpenRH module '{meta.Name}' ({meta.Id} v{meta.Version}) by {meta.Author}.");
             Record(candidate, instance, "Active", null);
+            started = true;
         }
         catch (Exception ex)
         {
             _logger.Error($"Failed to initialize module '{meta.Id}': {ex}");
-            meter.IsOff = true;
             Record(candidate, null, "Error", ex.Message);
         }
         finally
         {
+            _book.EndStart(failed: !started);
             _book.Leave(before);
         }
     }
@@ -289,8 +293,13 @@ internal sealed class OpenRhModuleLoader
                 continue;
             }
 
-            // Before it starts, because it subscribes to events and starts timers right away.
-            _book.Register(asm, meta.Id);
+            // Usually an older version that was left behind under another file name.
+            if (_candidates.Any(c => string.Equals(c.Metadata.Id, meta.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                RecordAssemblyError($"{meta.Id} ({Path.GetFileName(asm.Location)})", $"'{meta.Name}' is there twice. '{Path.GetFileName(asm.Location)}' is not used; delete the one you do not need.", asm.Location);
+                continue;
+            }
+
             _candidates.Add(new Candidate(type, meta, asm, dllSha256));
         }
     }
@@ -337,7 +346,7 @@ internal sealed class LoadedMods : IRhLoadedMods
                     _config.SetModuleDisabled(id, true);
                 }
 
-                _notes.Answered();
+                _notes.Reject(suspicion.ModuleIds);
             }
             else
             {

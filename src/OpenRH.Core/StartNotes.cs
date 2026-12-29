@@ -108,7 +108,18 @@ internal sealed class StartNotes
         Write();
     }
 
-    public void Answered() => Suspicion = null;
+    /// <summary>The player leaves them off. They still run until the game closes, but that says nothing good about them.</summary>
+    public void Reject(IEnumerable<string> moduleIds)
+    {
+        if (_notes.Running is { } running)
+        {
+            var kept = running.Modules.Where(m => !moduleIds.Contains(m.Id, StringComparer.OrdinalIgnoreCase)).ToArray();
+            _notes = _notes with { Running = running with { Modules = kept } };
+        }
+
+        Suspicion = null;
+        Write();
+    }
 
     public void ClosedNormally()
     {

@@ -1,8 +1,10 @@
 # Public types that are for OpenRH's own parts and tools. No guide explains them, and the API
 # reference lists them at the end. Everything else public must be named in a guide (packaging/docs.py checks).
+CrashSuspicion
 GameTypeResolver
 IRhOverlayRenderer
 IRhPatchConfig
+IRhToolboxHost
 ISafePatchEngine
 ModuleSummary
 OpenRhSessionReport
@@ -14,12 +16,14 @@ RhEventBus
 RhKeyBind
 RhList
 RhNoLoadedMods
+RhNoTimers
 RhOverlayRegistry
 RhPicture
 RhSection
 RhSlider
 RhText
 RhToggle
+RhToolbox
 SafeAssetPath
 SafePatchCoordinator
 SafePatchSummary
