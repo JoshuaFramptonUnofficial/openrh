@@ -60,7 +60,8 @@ internal static class EventPatches
         {
             if (success)
             {
-                Publish("game saved", () => new GameSavedEvent(slot));
+                // The game may write the file on another thread.
+                OpenRhRuntime.Current?.Timers.NextFrame(() => Publish("game saved", () => new GameSavedEvent(slot)));
             }
         }
     }

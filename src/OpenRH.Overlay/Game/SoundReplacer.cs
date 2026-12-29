@@ -332,7 +332,7 @@ internal sealed class SwappedSounds : ISoundGame<AudioClip>
 /// when the menu opens), and go on playing the old clip. Such copies are played as one-shots, so they are swapped here.
 /// The method without a volume calls this one.
 /// </summary>
-[RhSafePatch("openrh.overlay.one-shot-sounds", "UnityEngine.AudioSource", "PlayOneShot", 27720280,
+[RhSafePatch("openrh.overlay.one-shot-sounds", "UnityEngine.AudioSource", "PlayOneShot", 27720280, 27748924,
     ParameterTypeNames = new[] { "AudioClip", "Single" },
     Description = "Plays replaced sounds also where the game keeps its own copy of the old one, as in the main menu.")]
 internal static class OneShotPatch
