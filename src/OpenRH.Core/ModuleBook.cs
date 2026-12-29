@@ -18,6 +18,9 @@ internal sealed class ModuleMeter
     public string ModuleId { get; }
     public ModuleTime? Last { get; private set; }
 
+    /// <summary>Set when the module could not start: what it had already subscribed to stays silent.</summary>
+    public bool IsOff { get; set; }
+
     internal void EndFrame(bool endOfWindow)
     {
         _sum += Ticks;
@@ -174,11 +177,12 @@ internal sealed class GuardedCode
     private readonly IRhLogger _logger;
     private int _errorsInARow;
     private bool _firstErrorLogged;
+    private bool _isOff;
 
     public GuardedCode(string name, ModuleBook book, ModuleMeter meter, IRhLogger logger) =>
         (_name, _book, _meter, _logger) = (name, book, meter, logger);
 
-    public bool IsOff { get; private set; }
+    public bool IsOff => _isOff || _meter.IsOff;
 
     public void Run(Action action)
     {
@@ -237,7 +241,7 @@ internal sealed class GuardedCode
 
         if (_errorsInARow >= MaxErrorsInARow)
         {
-            IsOff = true;
+            _isOff = true;
             _logger.Error($"{_name} failed {_errorsInARow} times in a row and is off until the game restarts: {ex.GetType().Name}: {ex.Message}");
         }
     }

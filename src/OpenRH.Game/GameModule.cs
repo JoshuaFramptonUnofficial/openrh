@@ -1,5 +1,6 @@
 using OpenRH.API;
 using OpenRH.API.Diagnostics;
+using OpenRH.API.Events;
 using OpenRH.API.Toolbox;
 using OpenRH.Game.Events;
 using OpenRH.Game.Groups;
@@ -16,6 +17,10 @@ public sealed class GameModule : OpenRhModule
     private IRhLogger _logger = null!;
     private EventPoller _poller = null!;
     private SoundGroup? _sound;
+    private RhFaultGuard _soundGuard = null!;
+    private RhFaultGuard _pollGuard = null!;
+    private Action _soundFrame = null!;
+    private Action _pollFrame = null!;
 
     public override void OnInitialize(IRhContext context)
     {
@@ -37,12 +42,19 @@ public sealed class GameModule : OpenRhModule
         Attach(toolbox, "say", () => new SayGroup(session));
         Attach(toolbox, "sound", () => _sound = new SoundGroup(_logger));
         _poller = new EventPoller(context, new GameDetails());
+        context.Events.Subscribe<WorldLeftEvent>(static _ => EventPatches.TripodArrival.Forget());
+
+        // Apart, so one of them can fail without the other.
+        _soundGuard = new RhFaultGuard("sounds of mods", onTrip: _logger.Error);
+        _pollGuard = new RhFaultGuard("events", onTrip: _logger.Error);
+        _soundFrame = () => _sound?.Frame();
+        _pollFrame = () => _poller.Frame(Time.unscaledTimeAsDouble);
     }
 
     public override void OnUpdate()
     {
-        _sound?.Frame();
-        _poller.Frame(Time.unscaledTimeAsDouble);
+        _soundGuard.Run(_soundFrame);
+        _pollGuard.Run(_pollFrame);
     }
 
     private void Attach(RhToolbox toolbox, string name, Func<IRhToolGroup> make)

@@ -21,8 +21,11 @@ internal sealed record NotedStarts
     /// <summary>The start that is running, or that ended without closing normally.</summary>
     public NotedStart? Running { get; init; }
 
-    /// <summary>The hash of each module at the last time the game closed normally with it, or the player trusted it.</summary>
+    /// <summary>The hash of each module at the last time the game closed normally with it.</summary>
     public Dictionary<string, string?> GoodModules { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The hash of each module the player kept on when asked. No question about it again, but it can still be left out.</summary>
+    public Dictionary<string, string?> TrustedModules { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
     public List<string> GoodDataMods { get; init; } = new();
 }
@@ -63,17 +66,18 @@ internal sealed class StartNotes
             failedStarts = last.ReachedMenu ? 0 : last.FailedStarts + 1;
 
             // One that was removed or replaced since then is not worth a question.
-            var suspects = last.Modules.Where(m => !m.IsOwn && IsNew(m) && modules.Contains(m)).ToList();
+            var suspects = last.Modules.Where(m => !m.IsOwn && !IsIn(_notes.GoodModules, m) && modules.Contains(m)).ToList();
+            var toAsk = suspects.Where(m => !IsIn(_notes.TrustedModules, m)).ToList();
             if (failedStarts >= FailedStartsAllowed && suspects.Count > 0)
             {
                 leftOut = suspects;
                 failedStarts = 0;
             }
-            else if (mayAsk && suspects.Count > 0 && _notes.GoodModules.Count > 0)
+            else if (mayAsk && toAsk.Count > 0 && _notes.GoodModules.Count > 0)
             {
                 Suspicion = new CrashSuspicion(
-                    suspects.Select(m => m.Id).ToArray(),
-                    suspects.Select(m => m.Name).ToArray(),
+                    toAsk.Select(m => m.Id).ToArray(),
+                    toAsk.Select(m => m.Name).ToArray(),
                     last.DataMods.Except(_notes.GoodDataMods, StringComparer.OrdinalIgnoreCase).ToArray());
             }
         }
@@ -97,7 +101,7 @@ internal sealed class StartNotes
     {
         foreach (var module in _notes.Running?.Modules.Where(m => moduleIds.Contains(m.Id, StringComparer.OrdinalIgnoreCase)) ?? Array.Empty<NotedModule>())
         {
-            _notes.GoodModules[module.Id] = module.Sha256;
+            _notes.TrustedModules[module.Id] = module.Sha256;
         }
 
         Suspicion = null;
@@ -128,8 +132,8 @@ internal sealed class StartNotes
         Write();
     }
 
-    private bool IsNew(NotedModule module) =>
-        !_notes.GoodModules.TryGetValue(module.Id, out var good) || !string.Equals(good, module.Sha256, StringComparison.OrdinalIgnoreCase);
+    private static bool IsIn(Dictionary<string, string?> known, NotedModule module) =>
+        known.TryGetValue(module.Id, out var hash) && string.Equals(hash, module.Sha256, StringComparison.OrdinalIgnoreCase);
 
     private NotedStarts Read()
     {
@@ -140,6 +144,7 @@ internal sealed class StartNotes
                 return notes with
                 {
                     GoodModules = new Dictionary<string, string?>(notes.GoodModules ?? new(), StringComparer.OrdinalIgnoreCase),
+                    TrustedModules = new Dictionary<string, string?>(notes.TrustedModules ?? new(), StringComparer.OrdinalIgnoreCase),
                     GoodDataMods = notes.GoodDataMods ?? new(),
                     Running = notes.Running is { Modules: not null, DataMods: not null } ? notes.Running : null
                 };

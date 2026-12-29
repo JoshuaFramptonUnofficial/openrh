@@ -77,10 +77,15 @@ internal static class Ask
 
     public static void Once(string what, string message)
     {
-        if (Told.Add(what))
+        lock (Told)
         {
-            _logger?.Warn(message);
+            if (!Told.Add(what))
+            {
+                return;
+            }
         }
+
+        _logger?.Warn(message);
     }
 
     private static bool IsUsable(string what) => WhyNot(what) is null;
@@ -89,10 +94,7 @@ internal static class Ask
     {
         if (Environment.CurrentManagedThreadId != _mainThread)
         {
-            lock (Told)
-            {
-                Once("thread " + what, $"{what}: {OtherThread}.");
-            }
+            Once("thread " + what, $"{what}: {OtherThread}.");
 
             return OtherThread;
         }

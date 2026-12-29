@@ -150,6 +150,7 @@ internal sealed class OpenRhModuleLoader
         catch (Exception ex)
         {
             _logger.Error($"Failed to initialize module '{meta.Id}': {ex}");
+            meter.IsOff = true;
             Record(candidate, null, "Error", ex.Message);
         }
         finally
@@ -319,14 +320,7 @@ internal sealed class LoadedMods : IRhLoadedMods
     public ModuleTime? TimeOf(string moduleId) => _book.TimeOf(moduleId);
     public bool RunsNextStart(string moduleId) => !_config.IsModuleDisabled(moduleId);
 
-    public void SetRunsNextStart(string moduleId, bool runs)
-    {
-        _config.SetModuleDisabled(moduleId, !runs);
-        if (runs)
-        {
-            _notes.Trust(new[] { moduleId });
-        }
-    }
+    public void SetRunsNextStart(string moduleId, bool runs) => _config.SetModuleDisabled(moduleId, !runs);
 
     public IReadOnlyList<ModuleOverlap> Overlaps => FindOverlaps(_patches.Results);
     public CrashSuspicion? Suspicion => _notes.Suspicion;

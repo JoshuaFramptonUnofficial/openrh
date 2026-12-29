@@ -4,7 +4,7 @@ What changed for people who make mods, newest first.
 
 **The promise:** until version 1.0, something you can use is only removed after at least one version in which it was marked as going away. Your editor then underlines it and says what to use instead.
 
-## 0.3.5
+## 0.4.0
 
 The first SDK.
 

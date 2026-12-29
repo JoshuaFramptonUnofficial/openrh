@@ -52,10 +52,14 @@ internal static class PlainWords
         ? "less than 0.01 ms"
         : ms.ToString(ms < 1 ? "0.00" : "0.0", CultureInfo.InvariantCulture) + " ms";
 
-    /// <summary>A, B and C.</summary>
-    public static string Names(IReadOnlyList<string> names) => names.Count < 2
-        ? string.Concat(names)
-        : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+    /// <summary>A, B and C. A long list ends with how many more there are.</summary>
+    public static string Names(IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => string.Empty,
+        1 => names[0],
+        <= 5 => $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}",
+        _ => $"{string.Join(", ", names.Take(4))} and {names.Count - 4} more"
+    };
 
     public static bool IsProblem(PatchState state) => state is not (PatchState.Applied or PatchState.AppliedUncheckedBuild);
 

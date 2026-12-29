@@ -577,6 +577,11 @@ internal sealed class SoundGroup : IRhSound
     /// <summary>Unloads what was used longest ago until that many bytes fit. False when the rest is in use.</summary>
     private bool MakeRoom(long bytes)
     {
+        if (bytes > MaxClipBytes)
+        {
+            return false;
+        }
+
         while (_bytes + bytes > MaxClipBytes)
         {
             FileVersion? oldest = null;

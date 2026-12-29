@@ -24,6 +24,9 @@ internal static class EventPatches
         // On the host the game may report the same stage twice.
         private static readonly Dictionary<IntPtr, RisingSequenceSync.Phase> Last = new();
 
+        /// <summary>The game uses the addresses again in the next world.</summary>
+        internal static void Forget() => Last.Clear();
+
         internal static void Postfix(RisingSequenceSync __instance, RisingSequenceSync.Phase newP)
         {
             if (Last.TryGetValue(__instance.Pointer, out var last) && last == newP)

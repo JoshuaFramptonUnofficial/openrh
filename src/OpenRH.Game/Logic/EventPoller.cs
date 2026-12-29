@@ -137,7 +137,7 @@ internal sealed class EventPoller
     private void LookAtSession()
     {
         var session = _game.Session;
-        _wasRestoring |= _details.IsRestoring;
+        _wasRestoring = _details.IsRestoring || (_wasRestoring && !session.IsInMainMenu);
         if (_isInWorld)
         {
             // Not "no longer ready": a screen in between or a moment without a body does not end the world.
@@ -302,6 +302,7 @@ internal sealed class EventPoller
     {
         if (!_events.HasSubscribers<HeatRayEvent>())
         {
+            _rays.Clear();
             return;
         }
 
@@ -373,6 +374,7 @@ internal sealed class EventPoller
     {
         if (!_events.HasSubscribers<WorldNewsEvent>())
         {
+            _news = null;
             return;
         }
 

@@ -64,6 +64,7 @@
   </ItemGroup>
   <!-- The game's own classes, as the loader wrote them down in your game folder. They are never copied. -->
   <ItemGroup Condition="'$(HasGameCode)' == 'true'">
+    <Compile Include="$(MSBuildThisFileDirectory)UnityConversions.cs" Link="obj\UnityConversions.cs" Visible="false" />
     <Reference Include="$(_GameCode)\*.dll" Private="false" />
     <Reference Include="$(_LoaderLibs)\Il2CppInterop.Runtime.dll;$(_LoaderLibs)\Il2CppInterop.Common.dll" Private="false" />
   </ItemGroup>

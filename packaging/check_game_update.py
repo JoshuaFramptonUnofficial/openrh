@@ -256,11 +256,13 @@ def main() -> int:
         return verdict(1, "at least one patch does not resolve on this build (see FAIL above).")
     if session_failed:
         return verdict(1, "patches resolve, but the last session had failures with the installed DLLs (see above).")
+
+    # Since 0.4 the loader itself changes nothing in the game; its patches are in OpenRH.Game.dll.
+    unchecked = [name for name in unchecked if name != core.name]
     if unchecked:
-        hint = " An OpenRH.Core.dll without them is older than this source." if core.name in unchecked else ""
         return verdict(
             2,
-            f"NOT checked, no [RhSafePatch] classes: {', '.join(unchecked)}.{hint} "
+            f"NOT checked, no [RhSafePatch] classes: {', '.join(unchecked)}. "
             "Patches in the other DLLs resolve; in-game test still needed.",
         )
     if None in (build, unity, metadata):

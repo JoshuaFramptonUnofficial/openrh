@@ -32,7 +32,7 @@ internal sealed class ModuleTimers : IRhTimers
     public void Frame(double seconds, bool isPaused)
     {
         // Those started from here on wait for the next frame, or one that starts itself again would never end.
-        while (_new.TryDequeue(out var timer))
+        for (var waiting = _new.Count; waiting > 0 && _new.TryDequeue(out var timer); waiting--)
         {
             timer.Due += _now;
             _timers.Add(timer);
@@ -47,7 +47,7 @@ internal sealed class ModuleTimers : IRhTimers
         for (var i = 0; i < count; i++)
         {
             var timer = _timers[i];
-            if (timer.IsOver || timer.Due > _now)
+            if (timer.IsOver || timer.Due > _now || (isPaused && timer.Period is not null))
             {
                 continue;
             }

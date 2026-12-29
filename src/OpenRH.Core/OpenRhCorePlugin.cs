@@ -256,6 +256,7 @@ public sealed class OpenRhCorePlugin : MelonPlugin
             if (sceneName == MainMenuScene)
             {
                 _notes.ReachedMenu();
+                _timers.WorldLeft();
             }
 
             _context.Events.Publish(new SceneLoadedEvent(buildIndex, sceneName ?? string.Empty));

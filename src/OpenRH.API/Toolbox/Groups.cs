@@ -203,7 +203,7 @@ public interface IRhPlayingSound
 }
 
 /// <summary>
-/// Runs something later. Time that the game stands still does not count, and neither does a loading screen.
+/// Runs something later. Time that the game stands still does not count, and a long hitch counts as a short one.
 /// Dispose what you get to call it off.
 /// </summary>
 public interface IRhTimers
@@ -214,6 +214,6 @@ public interface IRhTimers
     /// <summary>Runs the action again and again, the first time in that many seconds. An action that keeps failing is called off.</summary>
     IDisposable Every(double seconds, Action action, bool untilWorldLeft = false);
 
-    /// <summary>Runs the action once, in the next frame.</summary>
+    /// <summary>Runs the action once, in the next frame, also while the game is paused. May be called from another thread, to get back to the game's own.</summary>
     IDisposable NextFrame(Action action);
 }
