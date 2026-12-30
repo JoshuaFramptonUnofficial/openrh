@@ -1,0 +1,647 @@
+# 0.4.0
+OpenRH.API.Assets.IRhAssetLoader : interface IRhAssetLoader
+OpenRH.API.Assets.IRhAssetLoader.bool TryLoadAssetBundle(string filePath, out object? bundle, out string? error)
+OpenRH.API.Assets.IRhAssetLoader.bool TryLoadAssetFromBundle(object bundle, string assetName, Type assetType, out object? asset, out string? error)
+OpenRH.API.Assets.IRhAssetLoader.bool TryUnloadAssetBundle(object bundle, bool unloadAllLoadedObjects = false)
+OpenRH.API.Assets.IRhAssetLoader.string ResolveModuleAssetPath(string moduleId, string relativePath)
+OpenRH.API.Assets.SafeAssetPath : static class SafeAssetPath
+OpenRH.API.Assets.SafeAssetPath.static string ResolveUnderRoot(string rootDirectory, string moduleId, string relativePath)
+OpenRH.API.Assets.WavPcmData : record WavPcmData
+OpenRH.API.Assets.WavPcmData.float[] Samples { get; init; }
+OpenRH.API.Assets.WavPcmData.int Channels { get; init; }
+OpenRH.API.Assets.WavPcmData.int SampleFrames { get; }
+OpenRH.API.Assets.WavPcmData.int SampleRate { get; init; }
+OpenRH.API.Assets.WavPcmData.new WavPcmData(int Channels, int SampleRate, float[] Samples)
+OpenRH.API.Assets.WavPcmParser : static class WavPcmParser
+OpenRH.API.Assets.WavPcmParser.static WavPcmData Parse(ReadOnlySpan<byte> data)
+OpenRH.API.Assets.WavPcmParser.static WavPcmData ParseFile(string path)
+OpenRH.API.Components.IRhComponentRegistry : interface IRhComponentRegistry
+OpenRH.API.Components.IRhComponentRegistry.bool IsRegistered(Type componentType)
+OpenRH.API.Components.IRhComponentRegistry.bool RegisterInIl2Cpp(Type componentType, out string? error)
+OpenRH.API.Components.IRhComponentRegistry.bool RegisterInIl2Cpp<T>(out string? error)
+OpenRH.API.Diagnostics.CrashSuspicion : record CrashSuspicion
+OpenRH.API.Diagnostics.CrashSuspicion.IReadOnlyList<string> ModuleIds { get; init; }
+OpenRH.API.Diagnostics.CrashSuspicion.IReadOnlyList<string> Names { get; init; }
+OpenRH.API.Diagnostics.CrashSuspicion.IReadOnlyList<string> OtherNewMods { get; init; }
+OpenRH.API.Diagnostics.CrashSuspicion.new CrashSuspicion(IReadOnlyList<string> ModuleIds, IReadOnlyList<string> Names, IReadOnlyList<string> OtherNewMods)
+OpenRH.API.Diagnostics.IRhLoadedMods : interface IRhLoadedMods
+OpenRH.API.Diagnostics.IRhLoadedMods.CrashSuspicion? Suspicion { get; }
+OpenRH.API.Diagnostics.IRhLoadedMods.IReadOnlyList<ModuleOverlap> Overlaps { get; }
+OpenRH.API.Diagnostics.IRhLoadedMods.IReadOnlyList<ModuleSummary> Modules { get; }
+OpenRH.API.Diagnostics.IRhLoadedMods.IReadOnlyList<string> LeftOut { get; }
+OpenRH.API.Diagnostics.IRhLoadedMods.IReadOnlyList<string> LegacyMelonMods { get; }
+OpenRH.API.Diagnostics.IRhLoadedMods.ModuleTime? TimeOf(string moduleId)
+OpenRH.API.Diagnostics.IRhLoadedMods.bool RunsNextStart(string moduleId)
+OpenRH.API.Diagnostics.IRhLoadedMods.string RuntimeHost { get; }
+OpenRH.API.Diagnostics.IRhLoadedMods.void AnswerSuspicion(bool leaveOff, bool askAgain)
+OpenRH.API.Diagnostics.IRhLoadedMods.void SetRunsNextStart(string moduleId, bool runs)
+OpenRH.API.Diagnostics.IRhLogger : interface IRhLogger
+OpenRH.API.Diagnostics.IRhLogger.void Debug(string message)
+OpenRH.API.Diagnostics.IRhLogger.void Error(string message)
+OpenRH.API.Diagnostics.IRhLogger.void Info(string message)
+OpenRH.API.Diagnostics.IRhLogger.void Warn(string message)
+OpenRH.API.Diagnostics.ModuleOverlap : record ModuleOverlap
+OpenRH.API.Diagnostics.ModuleOverlap.IReadOnlyList<string> ModuleIds { get; init; }
+OpenRH.API.Diagnostics.ModuleOverlap.new ModuleOverlap(string Method, IReadOnlyList<string> ModuleIds)
+OpenRH.API.Diagnostics.ModuleOverlap.string Method { get; init; }
+OpenRH.API.Diagnostics.ModuleSummary : record ModuleSummary
+OpenRH.API.Diagnostics.ModuleSummary.new ModuleSummary(string Id, string Name, string Version, string Author, string Status, string? Note = null)
+OpenRH.API.Diagnostics.ModuleSummary.string Author { get; init; }
+OpenRH.API.Diagnostics.ModuleSummary.string Id { get; init; }
+OpenRH.API.Diagnostics.ModuleSummary.string Name { get; init; }
+OpenRH.API.Diagnostics.ModuleSummary.string Status { get; init; }
+OpenRH.API.Diagnostics.ModuleSummary.string Version { get; init; }
+OpenRH.API.Diagnostics.ModuleSummary.string? DllSha256 { get; init; }
+OpenRH.API.Diagnostics.ModuleSummary.string? Note { get; init; }
+OpenRH.API.Diagnostics.ModuleTime : class ModuleTime
+OpenRH.API.Diagnostics.ModuleTime.Double AverageMs { get; init; }
+OpenRH.API.Diagnostics.ModuleTime.Double WorstMs { get; init; }
+OpenRH.API.Diagnostics.ModuleTime.new ModuleTime(Double AverageMs, Double WorstMs)
+OpenRH.API.Diagnostics.OpenRhSessionReport : record OpenRhSessionReport
+OpenRH.API.Diagnostics.OpenRhSessionReport.IReadOnlyList<ModuleSummary> OpenRhModules { get; init; }
+OpenRH.API.Diagnostics.OpenRhSessionReport.IReadOnlyList<SafePatchSummary> Patches { get; init; }
+OpenRH.API.Diagnostics.OpenRhSessionReport.IReadOnlyList<string> ActiveDataModIds { get; init; }
+OpenRH.API.Diagnostics.OpenRhSessionReport.IReadOnlyList<string> LegacyMelonMods { get; init; }
+OpenRH.API.Diagnostics.OpenRhSessionReport.bool AllowUncheckedBuildPatches { get; init; }
+OpenRH.API.Diagnostics.OpenRhSessionReport.long? SteamBuildId { get; init; }
+OpenRH.API.Diagnostics.OpenRhSessionReport.new OpenRhSessionReport(string OpenRhVersion, string RuntimeHost, string StartedAtUtc, long? SteamBuildId, string? UnityVersion, bool AllowUncheckedBuildPatches, IReadOnlyList<string> ActiveDataModIds, IReadOnlyList<ModuleSummary> OpenRhModules, IReadOnlyList<string> LegacyMelonMods, IReadOnlyList<SafePatchSummary> Patches)
+OpenRH.API.Diagnostics.OpenRhSessionReport.string OpenRhVersion { get; init; }
+OpenRH.API.Diagnostics.OpenRhSessionReport.string RuntimeHost { get; init; }
+OpenRH.API.Diagnostics.OpenRhSessionReport.string StartedAtUtc { get; init; }
+OpenRH.API.Diagnostics.OpenRhSessionReport.string? CoreDllSha256 { get; init; }
+OpenRH.API.Diagnostics.OpenRhSessionReport.string? UnityVersion { get; init; }
+OpenRH.API.Diagnostics.RhFaultGuard : class RhFaultGuard
+OpenRH.API.Diagnostics.RhFaultGuard.bool IsTripped { get; }
+OpenRH.API.Diagnostics.RhFaultGuard.bool Run(Action action)
+OpenRH.API.Diagnostics.RhFaultGuard.int ConsecutiveErrors { get; }
+OpenRH.API.Diagnostics.RhFaultGuard.new RhFaultGuard(string featureName, int maxConsecutiveErrors = 5, Action<string>? onTrip = null)
+OpenRH.API.Diagnostics.RhFaultGuard.void Reset()
+OpenRH.API.Diagnostics.RhNoLoadedMods : class RhNoLoadedMods : IRhLoadedMods
+OpenRH.API.Diagnostics.RhNoLoadedMods.IReadOnlyList<ModuleSummary> Modules { get; }
+OpenRH.API.Diagnostics.RhNoLoadedMods.IReadOnlyList<string> LegacyMelonMods { get; }
+OpenRH.API.Diagnostics.RhNoLoadedMods.new RhNoLoadedMods()
+OpenRH.API.Diagnostics.RhNoLoadedMods.static RhNoLoadedMods Instance
+OpenRH.API.Diagnostics.RhNoLoadedMods.string RuntimeHost { get; }
+OpenRH.API.Diagnostics.SafePatchSummary : record SafePatchSummary
+OpenRH.API.Diagnostics.SafePatchSummary.IReadOnlyList<long> TestedBuilds { get; init; }
+OpenRH.API.Diagnostics.SafePatchSummary.new SafePatchSummary(string Id, string ModuleId, string State, string TargetType, string TargetMethod, IReadOnlyList<long> TestedBuilds, string? ResolvedTarget = null, string? Reason = null)
+OpenRH.API.Diagnostics.SafePatchSummary.static SafePatchSummary FromResult(SafePatchResult result)
+OpenRH.API.Diagnostics.SafePatchSummary.string Id { get; init; }
+OpenRH.API.Diagnostics.SafePatchSummary.string ModuleId { get; init; }
+OpenRH.API.Diagnostics.SafePatchSummary.string State { get; init; }
+OpenRH.API.Diagnostics.SafePatchSummary.string TargetMethod { get; init; }
+OpenRH.API.Diagnostics.SafePatchSummary.string TargetType { get; init; }
+OpenRH.API.Diagnostics.SafePatchSummary.string? Reason { get; init; }
+OpenRH.API.Diagnostics.SafePatchSummary.string? ResolvedTarget { get; init; }
+OpenRH.API.Events.AlienDiedEvent : record AlienDiedEvent
+OpenRH.API.Events.AlienDiedEvent.UInt32 Id { get; init; }
+OpenRH.API.Events.AlienDiedEvent.Vector3 Place { get; init; }
+OpenRH.API.Events.AlienDiedEvent.bool WasPlayer { get; init; }
+OpenRH.API.Events.AlienDiedEvent.new AlienDiedEvent(UInt32 Id, Vector3 Place, bool WasPlayer, object Component)
+OpenRH.API.Events.AlienDiedEvent.object Component { get; init; }
+OpenRH.API.Events.DayPartChangedEvent : record DayPartChangedEvent
+OpenRH.API.Events.DayPartChangedEvent.RhDayPart Before { get; init; }
+OpenRH.API.Events.DayPartChangedEvent.RhDayPart Now { get; init; }
+OpenRH.API.Events.DayPartChangedEvent.new DayPartChangedEvent(RhDayPart Before, RhDayPart Now)
+OpenRH.API.Events.GameLoadedEvent : record GameLoadedEvent
+OpenRH.API.Events.GameLoadedEvent.bool IsComplete { get; init; }
+OpenRH.API.Events.GameLoadedEvent.new GameLoadedEvent(bool IsComplete)
+OpenRH.API.Events.GameReadyEvent : record GameReadyEvent
+OpenRH.API.Events.GameReadyEvent.long? SteamBuildId { get; init; }
+OpenRH.API.Events.GameReadyEvent.new GameReadyEvent(long? SteamBuildId, string? UnityVersion)
+OpenRH.API.Events.GameReadyEvent.string? UnityVersion { get; init; }
+OpenRH.API.Events.GameSavedEvent : record GameSavedEvent
+OpenRH.API.Events.GameSavedEvent.int Slot { get; init; }
+OpenRH.API.Events.GameSavedEvent.new GameSavedEvent(int Slot)
+OpenRH.API.Events.HeatRayEvent : record HeatRayEvent
+OpenRH.API.Events.HeatRayEvent.RhTripod Tripod { get; init; }
+OpenRH.API.Events.HeatRayEvent.bool IsFiring { get; init; }
+OpenRH.API.Events.HeatRayEvent.bool IsLeft { get; init; }
+OpenRH.API.Events.HeatRayEvent.new HeatRayEvent(RhTripod Tripod, bool IsFiring, bool IsLeft)
+OpenRH.API.Events.HourChangedEvent : record HourChangedEvent
+OpenRH.API.Events.HourChangedEvent.int Hour { get; init; }
+OpenRH.API.Events.HourChangedEvent.new HourChangedEvent(int Hour)
+OpenRH.API.Events.IRhEventBus : interface IRhEventBus
+OpenRH.API.Events.IRhEventBus.IDisposable Subscribe<TEvent>(Action<TEvent> handler)
+OpenRH.API.Events.IRhEventBus.bool HasSubscribers<TEvent>()
+OpenRH.API.Events.IRhEventBus.void Publish<TEvent>(TEvent payload)
+OpenRH.API.Events.NewDayEvent : record NewDayEvent
+OpenRH.API.Events.NewDayEvent.int DaysSurvived { get; init; }
+OpenRH.API.Events.NewDayEvent.new NewDayEvent(int DaysSurvived)
+OpenRH.API.Events.PauseMenuEvent : record PauseMenuEvent
+OpenRH.API.Events.PauseMenuEvent.bool IsOpen { get; init; }
+OpenRH.API.Events.PauseMenuEvent.new PauseMenuEvent(bool IsOpen)
+OpenRH.API.Events.PlayerDiedEvent : record PlayerDiedEvent
+OpenRH.API.Events.PlayerDiedEvent.new PlayerDiedEvent()
+OpenRH.API.Events.PlayerHurtEvent : record PlayerHurtEvent
+OpenRH.API.Events.PlayerHurtEvent.float Amount { get; init; }
+OpenRH.API.Events.PlayerHurtEvent.float Health { get; init; }
+OpenRH.API.Events.PlayerHurtEvent.new PlayerHurtEvent(float Amount, float Health)
+OpenRH.API.Events.PlayerJoinedEvent : record PlayerJoinedEvent
+OpenRH.API.Events.PlayerJoinedEvent.RhPlayer Player { get; init; }
+OpenRH.API.Events.PlayerJoinedEvent.new PlayerJoinedEvent(RhPlayer Player)
+OpenRH.API.Events.PlayerLeftEvent : record PlayerLeftEvent
+OpenRH.API.Events.PlayerLeftEvent.UInt32 Id { get; init; }
+OpenRH.API.Events.PlayerLeftEvent.new PlayerLeftEvent(string Name, UInt32 Id)
+OpenRH.API.Events.PlayerLeftEvent.string Name { get; init; }
+OpenRH.API.Events.PlayerSpawnedEvent : record PlayerSpawnedEvent
+OpenRH.API.Events.PlayerSpawnedEvent.bool IsRespawn { get; init; }
+OpenRH.API.Events.PlayerSpawnedEvent.new PlayerSpawnedEvent(bool IsRespawn)
+OpenRH.API.Events.PlayerVehicleEvent : record PlayerVehicleEvent
+OpenRH.API.Events.PlayerVehicleEvent.RhPlayer Player { get; init; }
+OpenRH.API.Events.PlayerVehicleEvent.bool IsInside { get; init; }
+OpenRH.API.Events.PlayerVehicleEvent.new PlayerVehicleEvent(RhPlayer Player, bool IsInside, object? Vehicle)
+OpenRH.API.Events.PlayerVehicleEvent.object? Vehicle { get; init; }
+OpenRH.API.Events.ProbeBuiltEvent : record ProbeBuiltEvent
+OpenRH.API.Events.ProbeBuiltEvent.new ProbeBuiltEvent(object? ProbeLogic, object? RigBinder)
+OpenRH.API.Events.ProbeBuiltEvent.object? ProbeLogic { get; init; }
+OpenRH.API.Events.ProbeBuiltEvent.object? RigBinder { get; init; }
+OpenRH.API.Events.RhArrivalStage : enum RhArrivalStage
+OpenRH.API.Events.RhArrivalStage.GroundBreaks
+OpenRH.API.Events.RhArrivalStage.Lightning
+OpenRH.API.Events.RhArrivalStage.Risen
+OpenRH.API.Events.RhArrivalStage.Rising
+OpenRH.API.Events.RhArrivalStage.Storm
+OpenRH.API.Events.RhEventBus : class RhEventBus : IRhEventBus
+OpenRH.API.Events.RhEventBus.IDisposable Subscribe<TEvent>(Action<TEvent> handler)
+OpenRH.API.Events.RhEventBus.bool HasSubscribers<TEvent>()
+OpenRH.API.Events.RhEventBus.new RhEventBus(Action<string>? onHandlerError = null)
+OpenRH.API.Events.RhEventBus.void Publish<TEvent>(TEvent payload)
+OpenRH.API.Events.RhNewsKind : enum RhNewsKind
+OpenRH.API.Events.RhNewsKind.Arrival
+OpenRH.API.Events.RhNewsKind.Capture
+OpenRH.API.Events.RhNewsKind.Collapse
+OpenRH.API.Events.RhNewsKind.ConvoyLost
+OpenRH.API.Events.RhNewsKind.CrashSite
+OpenRH.API.Events.RhNewsKind.MassCasualty
+OpenRH.API.Events.RhNewsKind.MilitaryLoss
+OpenRH.API.Events.RhNewsKind.Other
+OpenRH.API.Events.RhNewsKind.PlayerLost
+OpenRH.API.Events.RhNewsKind.Sighting
+OpenRH.API.Events.RhNewsKind.TripodDown
+OpenRH.API.Events.SceneLoadedEvent : record SceneLoadedEvent
+OpenRH.API.Events.SceneLoadedEvent.int BuildIndex { get; init; }
+OpenRH.API.Events.SceneLoadedEvent.new SceneLoadedEvent(int BuildIndex, string SceneName)
+OpenRH.API.Events.SceneLoadedEvent.string SceneName { get; init; }
+OpenRH.API.Events.SceneUnloadedEvent : record SceneUnloadedEvent
+OpenRH.API.Events.SceneUnloadedEvent.int BuildIndex { get; init; }
+OpenRH.API.Events.SceneUnloadedEvent.new SceneUnloadedEvent(int BuildIndex, string SceneName)
+OpenRH.API.Events.SceneUnloadedEvent.string SceneName { get; init; }
+OpenRH.API.Events.TripodAppearedEvent : record TripodAppearedEvent
+OpenRH.API.Events.TripodAppearedEvent.RhTripod Tripod { get; init; }
+OpenRH.API.Events.TripodAppearedEvent.bool IsRising { get; init; }
+OpenRH.API.Events.TripodAppearedEvent.new TripodAppearedEvent(RhTripod Tripod, bool IsRising)
+OpenRH.API.Events.TripodArrivalEvent : record TripodArrivalEvent
+OpenRH.API.Events.TripodArrivalEvent.RhArrivalStage Stage { get; init; }
+OpenRH.API.Events.TripodArrivalEvent.Vector3 Place { get; init; }
+OpenRH.API.Events.TripodArrivalEvent.bool IsStorm { get; init; }
+OpenRH.API.Events.TripodArrivalEvent.new TripodArrivalEvent(RhArrivalStage Stage, Vector3 Place, bool IsStorm, object Sequence)
+OpenRH.API.Events.TripodArrivalEvent.object Sequence { get; init; }
+OpenRH.API.Events.TripodDiedEvent : record TripodDiedEvent
+OpenRH.API.Events.TripodDiedEvent.RhTripod Tripod { get; init; }
+OpenRH.API.Events.TripodDiedEvent.new TripodDiedEvent(RhTripod Tripod)
+OpenRH.API.Events.TripodPilotEvent : record TripodPilotEvent
+OpenRH.API.Events.TripodPilotEvent.RhTripod Tripod { get; init; }
+OpenRH.API.Events.TripodPilotEvent.new TripodPilotEvent(RhTripod Tripod, string? Pilot)
+OpenRH.API.Events.TripodPilotEvent.string? Pilot { get; init; }
+OpenRH.API.Events.TripodRiseFinishedEvent : record TripodRiseFinishedEvent
+OpenRH.API.Events.TripodRiseFinishedEvent.new TripodRiseFinishedEvent(object? TripodController, object? RiseManager)
+OpenRH.API.Events.TripodRiseFinishedEvent.object? RiseManager { get; init; }
+OpenRH.API.Events.TripodRiseFinishedEvent.object? TripodController { get; init; }
+OpenRH.API.Events.UberpodConvertedEvent : record UberpodConvertedEvent
+OpenRH.API.Events.UberpodConvertedEvent.new UberpodConvertedEvent(object? TripodController, object? Switcher)
+OpenRH.API.Events.UberpodConvertedEvent.object? Switcher { get; init; }
+OpenRH.API.Events.UberpodConvertedEvent.object? TripodController { get; init; }
+OpenRH.API.Events.WeatherChangedEvent : record WeatherChangedEvent
+OpenRH.API.Events.WeatherChangedEvent.RhWeather Before { get; init; }
+OpenRH.API.Events.WeatherChangedEvent.RhWeather Now { get; init; }
+OpenRH.API.Events.WeatherChangedEvent.new WeatherChangedEvent(RhWeather Before, RhWeather Now)
+OpenRH.API.Events.WorldLeftEvent : record WorldLeftEvent
+OpenRH.API.Events.WorldLeftEvent.new WorldLeftEvent()
+OpenRH.API.Events.WorldNewsEvent : record WorldNewsEvent
+OpenRH.API.Events.WorldNewsEvent.RhNewsKind Kind { get; init; }
+OpenRH.API.Events.WorldNewsEvent.UInt32 Id { get; init; }
+OpenRH.API.Events.WorldNewsEvent.Vector3 Place { get; init; }
+OpenRH.API.Events.WorldNewsEvent.bool IsUpdate { get; init; }
+OpenRH.API.Events.WorldNewsEvent.int Count { get; init; }
+OpenRH.API.Events.WorldNewsEvent.new WorldNewsEvent(UInt32 Id, RhNewsKind Kind, Vector3 Place, string PlaceName, int Count, bool IsUpdate)
+OpenRH.API.Events.WorldNewsEvent.string PlaceName { get; init; }
+OpenRH.API.Events.WorldReadyEvent : record WorldReadyEvent
+OpenRH.API.Events.WorldReadyEvent.bool IsHost { get; init; }
+OpenRH.API.Events.WorldReadyEvent.new WorldReadyEvent(bool IsHost)
+OpenRH.API.Game.IRhGameInfo : interface IRhGameInfo
+OpenRH.API.Game.IRhGameInfo.IReadOnlyCollection<string> ActiveDataModIds { get; }
+OpenRH.API.Game.IRhGameInfo.bool IsAnyDataModActive(params string[] modIds)
+OpenRH.API.Game.IRhGameInfo.bool IsDataModActive(string modId)
+OpenRH.API.Game.IRhGameInfo.long? SteamBuildId { get; }
+OpenRH.API.Game.IRhGameInfo.string DataDirectory { get; }
+OpenRH.API.Game.IRhGameInfo.string GameDirectory { get; }
+OpenRH.API.Game.IRhGameInfo.string UserDataDirectory { get; }
+OpenRH.API.Game.IRhGameInfo.string? UnityVersion { get; }
+OpenRH.API.Game.SteamManifestParser : static class SteamManifestParser
+OpenRH.API.Game.SteamManifestParser.const int RedHorizonSteamAppId
+OpenRH.API.Game.SteamManifestParser.static long? TryParseBuildId(string acfContent)
+OpenRH.API.Game.SteamManifestParser.static long? TryReadBuildIdFromGameDirectory(string gameDirectory, int appId = 5266200)
+OpenRH.API.Game.WotWProfileParser : static class WotWProfileParser
+OpenRH.API.Game.WotWProfileParser.static IReadOnlySet<string> ParseEnabledModIds(string jsonContent)
+OpenRH.API.Game.WotWProfileParser.static IReadOnlySet<string> TryReadEnabledModIds(string? profilePath = null)
+OpenRH.API.Game.WotWProfileParser.static string GetDefaultProfilePath()
+OpenRH.API.IRhContext : interface IRhContext
+OpenRH.API.IRhContext.IRhAliens Aliens { get; }
+OpenRH.API.IRhContext.IRhAssetLoader Assets { get; }
+OpenRH.API.IRhContext.IRhChange Change { get; }
+OpenRH.API.IRhContext.IRhComponentRegistry Components { get; }
+OpenRH.API.IRhContext.IRhEventBus Events { get; }
+OpenRH.API.IRhContext.IRhGameInfo Game { get; }
+OpenRH.API.IRhContext.IRhLoadedMods Loaded { get; }
+OpenRH.API.IRhContext.IRhLogger CreateLogger(string scope)
+OpenRH.API.IRhContext.IRhOverlay Overlay { get; }
+OpenRH.API.IRhContext.IRhPlayers Players { get; }
+OpenRH.API.IRhContext.IRhSay Say { get; }
+OpenRH.API.IRhContext.IRhSession Session { get; }
+OpenRH.API.IRhContext.IRhSettingsStore Settings { get; }
+OpenRH.API.IRhContext.IRhSound Sound { get; }
+OpenRH.API.IRhContext.IRhTimers Timers { get; }
+OpenRH.API.IRhContext.IRhTripods Tripods { get; }
+OpenRH.API.IRhContext.IRhWorld World { get; }
+OpenRH.API.IRhContext.ISafePatchRegistry Patches { get; }
+OpenRH.API.IRhContext.Version ApiVersion { get; }
+OpenRH.API.OpenRhModule : abstract class OpenRhModule
+OpenRH.API.OpenRhModule.virtual void OnFixedUpdate()
+OpenRH.API.OpenRhModule.virtual void OnGameReady(IRhContext context)
+OpenRH.API.OpenRhModule.virtual void OnGui()
+OpenRH.API.OpenRhModule.virtual void OnInitialize(IRhContext context)
+OpenRH.API.OpenRhModule.virtual void OnLateUpdate()
+OpenRH.API.OpenRhModule.virtual void OnSceneLoaded(int buildIndex, string sceneName)
+OpenRH.API.OpenRhModule.virtual void OnSceneUnloaded(int buildIndex, string sceneName)
+OpenRH.API.OpenRhModule.virtual void OnShutdown()
+OpenRH.API.OpenRhModule.virtual void OnUpdate()
+OpenRH.API.OpenRhModuleAttribute : class OpenRhModuleAttribute : Attribute
+OpenRH.API.OpenRhModuleAttribute.new OpenRhModuleAttribute(string id, string name, string version, string author)
+OpenRH.API.OpenRhModuleAttribute.string Author { get; }
+OpenRH.API.OpenRhModuleAttribute.string Id { get; }
+OpenRH.API.OpenRhModuleAttribute.string Name { get; }
+OpenRH.API.OpenRhModuleAttribute.string Version { get; }
+OpenRH.API.OpenRhModuleAttribute.string[] RequiredDataModIds { get; set; }
+OpenRH.API.OpenRhRuntime : static class OpenRhRuntime
+OpenRH.API.OpenRhRuntime.static IRhContext RequireCurrent()
+OpenRH.API.OpenRhRuntime.static IRhContext? Current { get; }
+OpenRH.API.OpenRhRuntime.static bool IsInitialized { get; }
+OpenRH.API.OpenRhRuntime.static void Initialize(IRhContext context)
+OpenRH.API.OpenRhRuntime.static void Reset()
+OpenRH.API.OpenRhVersion : static class OpenRhVersion
+OpenRH.API.OpenRhVersion.const string CurrentString
+OpenRH.API.OpenRhVersion.static Version Current
+OpenRH.API.OpenRhVersion.static bool IsSatisfied(string? minimumRequired, Version? actual = null)
+OpenRH.API.OpenRhVersion.static bool TryParse(string? raw, out Version version)
+OpenRH.API.Overlay.IRhOverlay : interface IRhOverlay
+OpenRH.API.Overlay.IRhOverlay.RhOverlayPage AddPage(string moduleId, string title, int order = 100)
+OpenRH.API.Overlay.IRhOverlay.bool IsOpen { get; }
+OpenRH.API.Overlay.IRhOverlay.void Toast(string message)
+OpenRH.API.Overlay.IRhOverlayRenderer : interface IRhOverlayRenderer
+OpenRH.API.Overlay.IRhOverlayRenderer.bool IsOpen { get; }
+OpenRH.API.Overlay.IRhOverlayRenderer.void ShowToast(string message)
+OpenRH.API.Overlay.RhButton : class RhButton : RhControl
+OpenRH.API.Overlay.RhButton.Action OnClick { get; }
+OpenRH.API.Overlay.RhButton.new RhButton(string label, Action onClick)
+OpenRH.API.Overlay.RhButton.string Label { get; }
+OpenRH.API.Overlay.RhChoice : class RhChoice : RhControl
+OpenRH.API.Overlay.RhChoice.Action<int> SetIndex { get; }
+OpenRH.API.Overlay.RhChoice.Func<IReadOnlyList<string>> Options { get; }
+OpenRH.API.Overlay.RhChoice.Func<int> GetIndex { get; }
+OpenRH.API.Overlay.RhChoice.new RhChoice(string label, Func<IReadOnlyList<string>> options, Func<int> getIndex, Action<int> setIndex)
+OpenRH.API.Overlay.RhChoice.string Label { get; }
+OpenRH.API.Overlay.RhControl : abstract class RhControl
+OpenRH.API.Overlay.RhControl.Func<string?>? DisabledReason { get; init; }
+OpenRH.API.Overlay.RhControl.string? Help { get; init; }
+OpenRH.API.Overlay.RhKeyBind : class RhKeyBind : RhControl
+OpenRH.API.Overlay.RhKeyBind.Action<string> Set { get; }
+OpenRH.API.Overlay.RhKeyBind.Func<string> Get { get; }
+OpenRH.API.Overlay.RhKeyBind.bool AllowsCombination { get; init; }
+OpenRH.API.Overlay.RhKeyBind.new RhKeyBind(string label, Func<string> get, Action<string> set)
+OpenRH.API.Overlay.RhKeyBind.string Label { get; }
+OpenRH.API.Overlay.RhKeyBind.string? Default { get; init; }
+OpenRH.API.Overlay.RhKeyCombo : record RhKeyCombo
+OpenRH.API.Overlay.RhKeyCombo.bool Alt { get; init; }
+OpenRH.API.Overlay.RhKeyCombo.bool Ctrl { get; init; }
+OpenRH.API.Overlay.RhKeyCombo.bool HasModifier { get; }
+OpenRH.API.Overlay.RhKeyCombo.bool Shift { get; init; }
+OpenRH.API.Overlay.RhKeyCombo.new RhKeyCombo(string Key, bool Ctrl = false, bool Shift = false, bool Alt = false)
+OpenRH.API.Overlay.RhKeyCombo.static bool TryParse(string? text, out RhKeyCombo combo)
+OpenRH.API.Overlay.RhKeyCombo.static string Prefix(bool ctrl, bool shift, bool alt)
+OpenRH.API.Overlay.RhKeyCombo.string Key { get; init; }
+OpenRH.API.Overlay.RhList : class RhList : RhControl
+OpenRH.API.Overlay.RhList.Func<IReadOnlyList<RhListRow>> Rows { get; }
+OpenRH.API.Overlay.RhList.new RhList(Func<IReadOnlyList<RhListRow>> rows, string emptyText)
+OpenRH.API.Overlay.RhList.string EmptyText { get; }
+OpenRH.API.Overlay.RhListRow : record RhListRow
+OpenRH.API.Overlay.RhListRow.RhRowAction[] Actions { get; init; }
+OpenRH.API.Overlay.RhListRow.new RhListRow(string Text, params RhRowAction[] Actions)
+OpenRH.API.Overlay.RhListRow.string Text { get; init; }
+OpenRH.API.Overlay.RhListRow.string? Detail { get; init; }
+OpenRH.API.Overlay.RhOverlayPage : class RhOverlayPage
+OpenRH.API.Overlay.RhOverlayPage.IReadOnlyList<RhControl> Controls { get; }
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Button(string label, Action onClick, string? help = null, Func<string?>? disabledReason = null)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Choice(string label, Func<IReadOnlyList<string>> options, Func<int> getIndex, Action<int> setIndex, string? help = null, Func<string?>? disabledReason = null)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Clear()
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage KeyBind(string label, RhSetting<string> setting, string? help = null)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage KeyCombination(string label, RhSetting<string> setting, string? help = null)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage List(Func<IReadOnlyList<RhListRow>> rows, string emptyText)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Picture(Func<object?> texture, float maxHeight = 240f)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Section(string title)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Slider(string label, Func<float> get, Action<float> set, float min, float max, float step = 0f, string format = "0.##", string? help = null, Func<string?>? disabledReason = null)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Slider(string label, RhSetting<float> setting, float min, float max, float step = 0f, string format = "0.##", string? help = null, Func<string?>? disabledReason = null)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Text(Func<string> text)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Text(string text)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Toggle(string label, Func<bool> get, Action<bool> set, string? help = null, Func<string?>? disabledReason = null)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage Toggle(string label, RhSetting<bool> setting, string? help = null, Func<string?>? disabledReason = null)
+OpenRH.API.Overlay.RhOverlayPage.RhOverlayPage WhenShown(Action refresh)
+OpenRH.API.Overlay.RhOverlayPage.int Order { get; }
+OpenRH.API.Overlay.RhOverlayPage.string ModuleId { get; }
+OpenRH.API.Overlay.RhOverlayPage.string Title { get; }
+OpenRH.API.Overlay.RhOverlayPage.void NotifyShown()
+OpenRH.API.Overlay.RhOverlayRegistry : class RhOverlayRegistry : IRhOverlay
+OpenRH.API.Overlay.RhOverlayRegistry.IDisposable AttachRenderer(IRhOverlayRenderer renderer)
+OpenRH.API.Overlay.RhOverlayRegistry.IReadOnlyList<RhOverlayPage> Pages { get; }
+OpenRH.API.Overlay.RhOverlayRegistry.RhOverlayPage AddPage(string moduleId, string title, int order = 100)
+OpenRH.API.Overlay.RhOverlayRegistry.bool IsOpen { get; }
+OpenRH.API.Overlay.RhOverlayRegistry.int Revision { get; }
+OpenRH.API.Overlay.RhOverlayRegistry.new RhOverlayRegistry()
+OpenRH.API.Overlay.RhOverlayRegistry.void Toast(string message)
+OpenRH.API.Overlay.RhPicture : class RhPicture : RhControl
+OpenRH.API.Overlay.RhPicture.Func<object?> Texture { get; }
+OpenRH.API.Overlay.RhPicture.float MaxHeight { get; }
+OpenRH.API.Overlay.RhPicture.new RhPicture(Func<object?> texture, float maxHeight)
+OpenRH.API.Overlay.RhRowAction : record RhRowAction
+OpenRH.API.Overlay.RhRowAction.Action OnClick { get; init; }
+OpenRH.API.Overlay.RhRowAction.new RhRowAction(string Label, Action OnClick)
+OpenRH.API.Overlay.RhRowAction.string Label { get; init; }
+OpenRH.API.Overlay.RhSection : class RhSection : RhControl
+OpenRH.API.Overlay.RhSection.new RhSection(string title)
+OpenRH.API.Overlay.RhSection.string Title { get; }
+OpenRH.API.Overlay.RhSlider : class RhSlider : RhControl
+OpenRH.API.Overlay.RhSlider.Action<float> Set { get; }
+OpenRH.API.Overlay.RhSlider.Func<float> Get { get; }
+OpenRH.API.Overlay.RhSlider.float Max { get; }
+OpenRH.API.Overlay.RhSlider.float Min { get; }
+OpenRH.API.Overlay.RhSlider.float Snap(float value)
+OpenRH.API.Overlay.RhSlider.float Step { get; }
+OpenRH.API.Overlay.RhSlider.float? Default { get; init; }
+OpenRH.API.Overlay.RhSlider.new RhSlider(string label, Func<float> get, Action<float> set, float min, float max, float step, string format)
+OpenRH.API.Overlay.RhSlider.string Format { get; }
+OpenRH.API.Overlay.RhSlider.string Label { get; }
+OpenRH.API.Overlay.RhText : class RhText : RhControl
+OpenRH.API.Overlay.RhText.Func<string> Text { get; }
+OpenRH.API.Overlay.RhText.new RhText(Func<string> text)
+OpenRH.API.Overlay.RhToggle : class RhToggle : RhControl
+OpenRH.API.Overlay.RhToggle.Action<bool> Set { get; }
+OpenRH.API.Overlay.RhToggle.Func<bool> Get { get; }
+OpenRH.API.Overlay.RhToggle.bool? Default { get; init; }
+OpenRH.API.Overlay.RhToggle.new RhToggle(string label, Func<bool> get, Action<bool> set)
+OpenRH.API.Overlay.RhToggle.string Label { get; }
+OpenRH.API.Patching.GameTypeResolver : static class GameTypeResolver
+OpenRH.API.Patching.GameTypeResolver.static Type? Resolve(string targetTypeName, IEnumerable<Assembly> loadedAssemblies)
+OpenRH.API.Patching.ISafePatchEngine : interface ISafePatchEngine
+OpenRH.API.Patching.ISafePatchEngine.Type? ResolveType(string targetTypeName)
+OpenRH.API.Patching.ISafePatchEngine.void ApplyPatch(string patchId, MethodBase target, MethodInfo? prefix, MethodInfo? postfix, MethodInfo? transpiler, MethodInfo? finalizer = null)
+OpenRH.API.Patching.ISafePatchRegistry : interface ISafePatchRegistry
+OpenRH.API.Patching.ISafePatchRegistry.IReadOnlyList<SafePatchResult> RegisterAll(string moduleId, Assembly assembly)
+OpenRH.API.Patching.ISafePatchRegistry.IReadOnlyList<SafePatchResult> Results { get; }
+OpenRH.API.Patching.ISafePatchRegistry.SafePatchResult Apply(SafePatchDescriptor descriptor)
+OpenRH.API.Patching.ISafePatchRegistry.SafePatchResult? GetResult(string patchId)
+OpenRH.API.Patching.PatchSignatureValidator : static class PatchSignatureValidator
+OpenRH.API.Patching.PatchSignatureValidator.static string? Validate(MethodBase target, MethodInfo? prefix, MethodInfo? postfix, MethodInfo? finalizer)
+OpenRH.API.Patching.PatchState : enum PatchState
+OpenRH.API.Patching.PatchState.Applied
+OpenRH.API.Patching.PatchState.AppliedUncheckedBuild
+OpenRH.API.Patching.PatchState.DisabledAmbiguousMethod
+OpenRH.API.Patching.PatchState.DisabledByConfig
+OpenRH.API.Patching.PatchState.DisabledError
+OpenRH.API.Patching.PatchState.DisabledMissingMethod
+OpenRH.API.Patching.PatchState.DisabledMissingType
+OpenRH.API.Patching.PatchState.DisabledUncheckedBuild
+OpenRH.API.Patching.RhSafePatchAttribute : class RhSafePatchAttribute : Attribute
+OpenRH.API.Patching.RhSafePatchAttribute.long[] TestedBuilds { get; }
+OpenRH.API.Patching.RhSafePatchAttribute.new RhSafePatchAttribute(string id, string targetTypeName, string targetMethodName, params long[] testedBuilds)
+OpenRH.API.Patching.RhSafePatchAttribute.string Id { get; }
+OpenRH.API.Patching.RhSafePatchAttribute.string TargetMethodName { get; }
+OpenRH.API.Patching.RhSafePatchAttribute.string TargetTypeName { get; }
+OpenRH.API.Patching.RhSafePatchAttribute.string? Description { get; set; }
+OpenRH.API.Patching.RhSafePatchAttribute.string[]? ParameterTypeNames { get; set; }
+OpenRH.API.Patching.SafePatchCoordinator : class SafePatchCoordinator : ISafePatchRegistry
+OpenRH.API.Patching.SafePatchCoordinator.IReadOnlyList<SafePatchResult> RegisterAll(string moduleId, Assembly assembly)
+OpenRH.API.Patching.SafePatchCoordinator.IReadOnlyList<SafePatchResult> Results { get; }
+OpenRH.API.Patching.SafePatchCoordinator.SafePatchResult Apply(SafePatchDescriptor descriptor)
+OpenRH.API.Patching.SafePatchCoordinator.SafePatchResult? GetResult(string patchId)
+OpenRH.API.Patching.SafePatchCoordinator.new SafePatchCoordinator(ISafePatchEngine engine, Func<long?> getSteamBuildId, Func<string, bool> isDisabledByConfig, Func<bool> allowUncheckedBuilds, Action<string, bool>? log = null)
+OpenRH.API.Patching.SafePatchCoordinator.static (MethodBase?, PatchState, string?) ResolveMethod(Type targetType, string methodName, IReadOnlyList<string>? parameterTypeNames)
+OpenRH.API.Patching.SafePatchDescriptor : record SafePatchDescriptor
+OpenRH.API.Patching.SafePatchDescriptor.IReadOnlyList<long> TestedBuilds { get; init; }
+OpenRH.API.Patching.SafePatchDescriptor.IReadOnlyList<string>? ParameterTypeNames { get; init; }
+OpenRH.API.Patching.SafePatchDescriptor.MethodInfo? Finalizer { get; init; }
+OpenRH.API.Patching.SafePatchDescriptor.MethodInfo? Postfix { get; init; }
+OpenRH.API.Patching.SafePatchDescriptor.MethodInfo? Prefix { get; init; }
+OpenRH.API.Patching.SafePatchDescriptor.MethodInfo? Transpiler { get; init; }
+OpenRH.API.Patching.SafePatchDescriptor.new SafePatchDescriptor(string Id, string ModuleId, string TargetTypeName, string TargetMethodName, IReadOnlyList<long> TestedBuilds, MethodInfo? Prefix = null, MethodInfo? Postfix = null, MethodInfo? Transpiler = null, MethodInfo? Finalizer = null, IReadOnlyList<string>? ParameterTypeNames = null, string? Description = null)
+OpenRH.API.Patching.SafePatchDescriptor.string Id { get; init; }
+OpenRH.API.Patching.SafePatchDescriptor.string ModuleId { get; init; }
+OpenRH.API.Patching.SafePatchDescriptor.string TargetMethodName { get; init; }
+OpenRH.API.Patching.SafePatchDescriptor.string TargetTypeName { get; init; }
+OpenRH.API.Patching.SafePatchDescriptor.string? Description { get; init; }
+OpenRH.API.Patching.SafePatchResult : record SafePatchResult
+OpenRH.API.Patching.SafePatchResult.IReadOnlyList<long> TestedBuilds { get; init; }
+OpenRH.API.Patching.SafePatchResult.PatchState State { get; init; }
+OpenRH.API.Patching.SafePatchResult.new SafePatchResult(string Id, string ModuleId, PatchState State, string TargetTypeName, string TargetMethodName, IReadOnlyList<long> TestedBuilds, string? ResolvedTarget = null, string? Reason = null)
+OpenRH.API.Patching.SafePatchResult.string Id { get; init; }
+OpenRH.API.Patching.SafePatchResult.string ModuleId { get; init; }
+OpenRH.API.Patching.SafePatchResult.string TargetMethodName { get; init; }
+OpenRH.API.Patching.SafePatchResult.string TargetTypeName { get; init; }
+OpenRH.API.Patching.SafePatchResult.string? Reason { get; init; }
+OpenRH.API.Patching.SafePatchResult.string? ResolvedTarget { get; init; }
+OpenRH.API.RequiresOpenRhAttribute : class RequiresOpenRhAttribute : Attribute
+OpenRH.API.RequiresOpenRhAttribute.new RequiresOpenRhAttribute(string minimumVersion)
+OpenRH.API.RequiresOpenRhAttribute.string MinimumVersion { get; }
+OpenRH.API.Settings.IRhPatchConfig : interface IRhPatchConfig
+OpenRH.API.Settings.IRhPatchConfig.bool AllowUncheckedBuildPatches { get; }
+OpenRH.API.Settings.IRhPatchConfig.bool IsPatchDisabled(string patchId)
+OpenRH.API.Settings.IRhSettingsStore : interface IRhSettingsStore
+OpenRH.API.Settings.IRhSettingsStore.T GetOrCreate<T>(string moduleId, string key, T defaultValue, string? description = null)
+OpenRH.API.Settings.IRhSettingsStore.void Save(string moduleId)
+OpenRH.API.Settings.IRhSettingsStore.void SaveSoon(string moduleId)
+OpenRH.API.Settings.IRhSettingsStore.void Set<T>(string moduleId, string key, T value)
+OpenRH.API.Settings.RhSetting`1 : class RhSetting<T>
+OpenRH.API.Settings.RhSetting`1.T DefaultValue { get; }
+OpenRH.API.Settings.RhSetting`1.T Value { get; set; }
+OpenRH.API.Settings.RhSetting`1.event Action<T> Changed
+OpenRH.API.Settings.RhSetting`1.new RhSetting<T>(IRhSettingsStore store, string moduleId, string key, T defaultValue, string? description = null)
+OpenRH.API.Settings.RhSetting`1.string? Description { get; }
+OpenRH.API.Settings.RhSetting`1.void Reset()
+OpenRH.API.Toolbox.IRhAliens : interface IRhAliens : IRhToolGroup
+OpenRH.API.Toolbox.IRhAliens.IReadOnlyList<RhAlien> Alive { get; }
+OpenRH.API.Toolbox.IRhAliens.IReadOnlyList<RhAlien> All { get; }
+OpenRH.API.Toolbox.IRhAliens.RhAlien? Nearest(Vector3 place, float within = Infinityf)
+OpenRH.API.Toolbox.IRhChange : interface IRhChange : IRhToolGroup
+OpenRH.API.Toolbox.IRhChange.IReadOnlyList<string> CreatureKinds { get; }
+OpenRH.API.Toolbox.IRhChange.IReadOnlyList<string> ItemNames { get; }
+OpenRH.API.Toolbox.IRhChange.IReadOnlyList<string> VehicleKinds { get; }
+OpenRH.API.Toolbox.IRhChange.RhResult DropItem(string name, Vector3 place, int count = 1)
+OpenRH.API.Toolbox.IRhChange.RhResult RunAdminTool(string action, string text = "", params Double[] numbers)
+OpenRH.API.Toolbox.IRhChange.RhResult SetHour(float hour)
+OpenRH.API.Toolbox.IRhChange.RhResult SetPrecipitation(RhPrecipitation precipitation)
+OpenRH.API.Toolbox.IRhChange.RhResult SetSky(RhSky sky)
+OpenRH.API.Toolbox.IRhChange.RhResult SetWeatherAutomatic()
+OpenRH.API.Toolbox.IRhChange.RhResult SpawnSoldier(Vector3 place, float heading = 0f)
+OpenRH.API.Toolbox.IRhChange.RhResult SpawnTripod(Vector3 place, float heading = 0f)
+OpenRH.API.Toolbox.IRhChange.RhResult<object> SpawnCreature(string kind, Vector3 place, float heading = 0f)
+OpenRH.API.Toolbox.IRhChange.RhResult<object> SpawnVehicle(string kind, Vector3 place, float heading = 0f, bool withCrew = false)
+OpenRH.API.Toolbox.IRhPlayers : interface IRhPlayers : IRhToolGroup
+OpenRH.API.Toolbox.IRhPlayers.IReadOnlyList<RhPlayer> All { get; }
+OpenRH.API.Toolbox.IRhPlayers.RhPlayer? Local { get; }
+OpenRH.API.Toolbox.IRhPlayers.RhView? View { get; }
+OpenRH.API.Toolbox.IRhPlayingSound : interface IRhPlayingSound
+OpenRH.API.Toolbox.IRhPlayingSound.bool IsPlaying { get; }
+OpenRH.API.Toolbox.IRhPlayingSound.float Volume { get; set; }
+OpenRH.API.Toolbox.IRhPlayingSound.void Stop()
+OpenRH.API.Toolbox.IRhSay : interface IRhSay : IRhToolGroup
+OpenRH.API.Toolbox.IRhSay.RhResult ToEveryone(string text)
+OpenRH.API.Toolbox.IRhSay.RhResult ToMe(string text)
+OpenRH.API.Toolbox.IRhSession : interface IRhSession : IRhToolGroup
+OpenRH.API.Toolbox.IRhSession.bool IsAlone { get; }
+OpenRH.API.Toolbox.IRhSession.bool IsGuest { get; }
+OpenRH.API.Toolbox.IRhSession.bool IsHost { get; }
+OpenRH.API.Toolbox.IRhSession.bool IsInMainMenu { get; }
+OpenRH.API.Toolbox.IRhSession.bool IsPauseMenuOpen { get; }
+OpenRH.API.Toolbox.IRhSession.bool IsPaused { get; }
+OpenRH.API.Toolbox.IRhSession.bool IsWorldReady { get; }
+OpenRH.API.Toolbox.IRhSound : interface IRhSound : IRhToolGroup
+OpenRH.API.Toolbox.IRhSound.RhResult Prepare(string file)
+OpenRH.API.Toolbox.IRhSound.RhResult<IRhPlayingSound> Play(string file, float volume = 1f, bool loop = false)
+OpenRH.API.Toolbox.IRhSound.RhResult<IRhPlayingSound> PlayAt(string file, Vector3 place, float reach = 60f, float volume = 1f, bool loop = false)
+OpenRH.API.Toolbox.IRhSound.RhResult<IRhPlayingSound> PlayOn(string file, object target, float reach = 60f, float volume = 1f, bool loop = false)
+OpenRH.API.Toolbox.IRhTimers : interface IRhTimers
+OpenRH.API.Toolbox.IRhTimers.IDisposable Every(Double seconds, Action action, bool untilWorldLeft = false)
+OpenRH.API.Toolbox.IRhTimers.IDisposable In(Double seconds, Action action, bool untilWorldLeft = false)
+OpenRH.API.Toolbox.IRhTimers.IDisposable NextFrame(Action action)
+OpenRH.API.Toolbox.IRhToolGroup : interface IRhToolGroup
+OpenRH.API.Toolbox.IRhToolGroup.string? Problem { get; }
+OpenRH.API.Toolbox.IRhToolboxHost : interface IRhToolboxHost
+OpenRH.API.Toolbox.IRhToolboxHost.RhToolbox Toolbox { get; }
+OpenRH.API.Toolbox.IRhTripods : interface IRhTripods : IRhToolGroup
+OpenRH.API.Toolbox.IRhTripods.IReadOnlyList<RhTripod> Alive { get; }
+OpenRH.API.Toolbox.IRhTripods.IReadOnlyList<RhTripod> All { get; }
+OpenRH.API.Toolbox.IRhTripods.RhTripod? Nearest(Vector3 place, float within = Infinityf)
+OpenRH.API.Toolbox.IRhWorld : interface IRhWorld : IRhToolGroup
+OpenRH.API.Toolbox.IRhWorld.RhDayPart? DayPart { get; }
+OpenRH.API.Toolbox.IRhWorld.RhWeather? Weather { get; }
+OpenRH.API.Toolbox.IRhWorld.Vector3? FreeSpot(Vector3 near, float size = 3f, float within = 30f)
+OpenRH.API.Toolbox.IRhWorld.Vector3? Ground(Vector3 place, float depth = 100f)
+OpenRH.API.Toolbox.IRhWorld.Vector3? Waypoint { get; }
+OpenRH.API.Toolbox.IRhWorld.bool IsNight { get; }
+OpenRH.API.Toolbox.IRhWorld.float? Hour { get; }
+OpenRH.API.Toolbox.IRhWorld.float? LandHeight(Vector3 place)
+OpenRH.API.Toolbox.IRhWorld.int? DaysSurvived { get; }
+OpenRH.API.Toolbox.RhAlien : record RhAlien : RhThing
+OpenRH.API.Toolbox.RhAlien.bool IsAlive { get; init; }
+OpenRH.API.Toolbox.RhAlien.float Health { get; init; }
+OpenRH.API.Toolbox.RhAlien.new RhAlien(UInt32 Id, Vector3 Position, object Component, bool IsAlive, float Health)
+OpenRH.API.Toolbox.RhDayPart : enum RhDayPart
+OpenRH.API.Toolbox.RhDayPart.Afternoon
+OpenRH.API.Toolbox.RhDayPart.Evening
+OpenRH.API.Toolbox.RhDayPart.Morning
+OpenRH.API.Toolbox.RhDayPart.Night
+OpenRH.API.Toolbox.RhNoTimers : class RhNoTimers : IRhTimers
+OpenRH.API.Toolbox.RhNoTimers.IDisposable Every(Double seconds, Action action, bool untilWorldLeft = false)
+OpenRH.API.Toolbox.RhNoTimers.IDisposable In(Double seconds, Action action, bool untilWorldLeft = false)
+OpenRH.API.Toolbox.RhNoTimers.IDisposable NextFrame(Action action)
+OpenRH.API.Toolbox.RhNoTimers.new RhNoTimers()
+OpenRH.API.Toolbox.RhNoTimers.static RhNoTimers Instance
+OpenRH.API.Toolbox.RhNoTimers.void Dispose()
+OpenRH.API.Toolbox.RhPlayer : record RhPlayer : RhThing
+OpenRH.API.Toolbox.RhPlayer.bool IsAlive { get; init; }
+OpenRH.API.Toolbox.RhPlayer.bool IsInVehicle { get; init; }
+OpenRH.API.Toolbox.RhPlayer.bool IsLocal { get; init; }
+OpenRH.API.Toolbox.RhPlayer.bool IsPilotingTripod { get; init; }
+OpenRH.API.Toolbox.RhPlayer.float? Health { get; init; }
+OpenRH.API.Toolbox.RhPlayer.new RhPlayer(UInt32 Id, Vector3 Position, object Component, string Name, bool IsLocal, bool IsAlive, float? Health, bool IsInVehicle, bool IsPilotingTripod)
+OpenRH.API.Toolbox.RhPlayer.string Name { get; init; }
+OpenRH.API.Toolbox.RhPrecipitation : enum RhPrecipitation
+OpenRH.API.Toolbox.RhPrecipitation.Blizzard
+OpenRH.API.Toolbox.RhPrecipitation.HeavyRain
+OpenRH.API.Toolbox.RhPrecipitation.LightRain
+OpenRH.API.Toolbox.RhPrecipitation.None
+OpenRH.API.Toolbox.RhPrecipitation.Rain
+OpenRH.API.Toolbox.RhPrecipitation.Snow0
+OpenRH.API.Toolbox.RhPrecipitation.Snow1
+OpenRH.API.Toolbox.RhPrecipitation.Snow2
+OpenRH.API.Toolbox.RhPrecipitation.Snow3
+OpenRH.API.Toolbox.RhPrecipitation.Snow4
+OpenRH.API.Toolbox.RhResult : class RhResult
+OpenRH.API.Toolbox.RhResult.bool Ok { get; }
+OpenRH.API.Toolbox.RhResult.new RhResult(string? Problem)
+OpenRH.API.Toolbox.RhResult.static RhResult Done { get; }
+OpenRH.API.Toolbox.RhResult.static RhResult Failed(string problem)
+OpenRH.API.Toolbox.RhResult.string? Problem { get; init; }
+OpenRH.API.Toolbox.RhResult`1 : class RhResult<T>
+OpenRH.API.Toolbox.RhResult`1.T Value { get; init; }
+OpenRH.API.Toolbox.RhResult`1.bool Ok { get; }
+OpenRH.API.Toolbox.RhResult`1.new RhResult<T>(T Value, string? Problem)
+OpenRH.API.Toolbox.RhResult`1.static RhResult<T> Done(T value)
+OpenRH.API.Toolbox.RhResult`1.static RhResult<T> Failed(string problem)
+OpenRH.API.Toolbox.RhResult`1.string? Problem { get; init; }
+OpenRH.API.Toolbox.RhSky : enum RhSky
+OpenRH.API.Toolbox.RhSky.Cloudy
+OpenRH.API.Toolbox.RhSky.Overcast
+OpenRH.API.Toolbox.RhSky.Sparse
+OpenRH.API.Toolbox.RhSky.Stormy
+OpenRH.API.Toolbox.RhThing : record RhThing
+OpenRH.API.Toolbox.RhThing.UInt32 Id { get; init; }
+OpenRH.API.Toolbox.RhThing.Vector3 Position { get; init; }
+OpenRH.API.Toolbox.RhThing.float DistanceTo(Vector3 place)
+OpenRH.API.Toolbox.RhThing.object Component { get; init; }
+OpenRH.API.Toolbox.RhToolbox : class RhToolbox
+OpenRH.API.Toolbox.RhToolbox.IRhAliens Aliens { get; }
+OpenRH.API.Toolbox.RhToolbox.IRhChange Change { get; }
+OpenRH.API.Toolbox.RhToolbox.IRhPlayers Players { get; }
+OpenRH.API.Toolbox.RhToolbox.IRhSay Say { get; }
+OpenRH.API.Toolbox.RhToolbox.IRhSession Session { get; }
+OpenRH.API.Toolbox.RhToolbox.IRhSound Sound { get; }
+OpenRH.API.Toolbox.RhToolbox.IRhTripods Tripods { get; }
+OpenRH.API.Toolbox.RhToolbox.IRhWorld World { get; }
+OpenRH.API.Toolbox.RhToolbox.const string Missing
+OpenRH.API.Toolbox.RhToolbox.new RhToolbox()
+OpenRH.API.Toolbox.RhToolbox.static RhToolbox Empty
+OpenRH.API.Toolbox.RhToolbox.void Attach(IRhToolGroup group)
+OpenRH.API.Toolbox.RhTripod : record RhTripod : RhThing
+OpenRH.API.Toolbox.RhTripod.RhTripodTask Task { get; init; }
+OpenRH.API.Toolbox.RhTripod.bool Is2005 { get; init; }
+OpenRH.API.Toolbox.RhTripod.bool IsAlive { get; init; }
+OpenRH.API.Toolbox.RhTripod.bool IsUberpod { get; init; }
+OpenRH.API.Toolbox.RhTripod.new RhTripod(UInt32 Id, Vector3 Position, object Component, bool IsAlive, bool IsUberpod, bool Is2005, string? Pilot, RhTripodTask Task)
+OpenRH.API.Toolbox.RhTripod.string? Pilot { get; init; }
+OpenRH.API.Toolbox.RhTripodTask : enum RhTripodTask
+OpenRH.API.Toolbox.RhTripodTask.AttackingMilitary
+OpenRH.API.Toolbox.RhTripodTask.Capturing
+OpenRH.API.Toolbox.RhTripodTask.Chasing
+OpenRH.API.Toolbox.RhTripodTask.Dead
+OpenRH.API.Toolbox.RhTripodTask.DroppingAliens
+OpenRH.API.Toolbox.RhTripodTask.GoingToProbe
+OpenRH.API.Toolbox.RhTripodTask.Harvesting
+OpenRH.API.Toolbox.RhTripodTask.Idle
+OpenRH.API.Toolbox.RhTripodTask.PlayerControlled
+OpenRH.API.Toolbox.RhTripodTask.Probing
+OpenRH.API.Toolbox.RhTripodTask.Sick
+OpenRH.API.Toolbox.RhTripodTask.SquadCommand
+OpenRH.API.Toolbox.RhTripodTask.SquadMove
+OpenRH.API.Toolbox.RhTripodTask.Unknown
+OpenRH.API.Toolbox.RhTripodTask.Wandering
+OpenRH.API.Toolbox.RhView : record RhView
+OpenRH.API.Toolbox.RhView.Vector3 Ahead(float metres)
+OpenRH.API.Toolbox.RhView.Vector3 Direction { get; init; }
+OpenRH.API.Toolbox.RhView.Vector3 Position { get; init; }
+OpenRH.API.Toolbox.RhView.new RhView(Vector3 Position, Vector3 Direction)
+OpenRH.API.Toolbox.RhWeather : record RhWeather
+OpenRH.API.Toolbox.RhWeather.RhPrecipitation Precipitation { get; init; }
+OpenRH.API.Toolbox.RhWeather.RhSky Sky { get; init; }
+OpenRH.API.Toolbox.RhWeather.bool IsRaining { get; }
+OpenRH.API.Toolbox.RhWeather.bool IsSnowing { get; }
+OpenRH.API.Toolbox.RhWeather.new RhWeather(RhSky Sky, RhPrecipitation Precipitation)
