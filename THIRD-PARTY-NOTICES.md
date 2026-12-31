@@ -1,5 +1,7 @@
 # Third-Party Notices
 
+OpenRH: Copyright (C) 2026 the OpenRH contributors, GPL-3.0-only.
+
 OpenRH packages and builds on top of the following open-source and vendor runtime components. The licence texts of the bundled components are in `licenses/` (`OpenRH/licenses/` in the Overlay); the table at the end lists where each one comes from. Known gaps are listed there too.
 
 ## MelonLoader
@@ -23,13 +25,14 @@ OpenRH packages and builds on top of the following open-source and vendor runtim
 - **Usage:** Generates IL2CPP dummy assemblies during first boot after a game update.
 
 ## Unity Runtime Libraries
-- **Upstream:** https://github.com/LavaGang/MelonLoader.UnityDependencies (pinned tag `6000.7.0`)
+- **Not part of OpenRH's package since 0.4.1.** At the first start MelonLoader downloads them to the player's PC from https://github.com/LavaGang/MelonLoader.UnityDependencies (tag `6000.7.0`, 4.3 MB).
 - **Licence:** None of these files is open source. They are part of Unity Software and subject to the [Unity Terms of Service](https://unity3d.com/legal/terms-of-service) and [Unity Software Additional Terms](https://unity3d.com/legal/terms-of-service/software).
 - **Usage:** Unstripped Unity 6000.7.0 managed reference assemblies required by `Il2CppAssemblyGenerator`.
 
 ## .NET 6 Runtime
 - **Upstream:** Microsoft Corporation (`dotnet-runtime-6.0.36-win-x64.zip`, `https://builds.dotnet.microsoft.com/`)
 - **Licence:** Microsoft .NET Library licence terms for the Windows binaries (`MelonLoader/Dependencies/dotnet/LICENSE.txt`), with Microsoft's third-party notices in `ThirdPartyNotices.txt` beside it. The source code is MIT.
+- **Terms for you:** Microsoft allows passing these files on as part of a program (section 3 of its terms). They are unchanged, are not covered by OpenRH's GPL licence, and by using OpenRH you accept Microsoft's terms for them. Microsoft has nothing to do with OpenRH.
 - **Usage:** Self-contained portable .NET 6 runtime for Windows players so MelonLoader never downloads runtime installers at game launch.
 
 ## Other bundled components
@@ -86,7 +89,6 @@ Known gaps:
 - AssetsTools.NET, ValueTupleBridge, Disarm, Capstone, Capstone.NET, IPA, MuseDashModLoader, Mono: the exact source revision of the bundled binary is not recorded, so the text comes from the upstream default branch at the commit shown.
 - `MelonLoader/Dependencies/MonoBleedingEdgePatches/` and `NetStandardPatches/`: MelonLoader does not record where these class libraries were built. `Mono.txt` is Unity's Mono licence overview.
 - MelonLoader credits Steam library parsing code to `SteamFinder.cs` by Umbranoxio and Dalet, whose repository states no licence.
-- Unity's libraries come with no licence text of their own.
 
 ## Acknowledgements
 - **Ztmy** — Credit for the per-subsystem runtime fault-isolation / circuit-breaker design pattern (`RhFaultGuard`), prefab marker-transform gating ideas, and the independent discovery of the game's `clean_walk` Root speaker volume attenuation from *Ztmy Loader 0.9.0*.

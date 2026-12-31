@@ -149,11 +149,6 @@ def fetch_and_extract_upstream(lock: dict, cache_dir: Path) -> dict[str, Path]:
         assets["melonloader"]["sha256"],
         assets["melonloader"]["url"],
     )
-    ud_zip = ensure_verified_file(
-        downloads / assets["unityDependencies"]["filename"],
-        assets["unityDependencies"]["sha256"],
-        assets["unityDependencies"]["url"],
-    )
     dn_zip = ensure_verified_file(
         downloads / assets["dotnetPortable"]["filename"],
         assets["dotnetPortable"]["sha256"],
@@ -167,12 +162,10 @@ def fetch_and_extract_upstream(lock: dict, cache_dir: Path) -> dict[str, Path]:
     )
 
     ml_dir = upstream / "melonloader"
-    ud_dir = upstream / "unity-deps"
     dn_dir = upstream / "dotnet"
     c2_dir = upstream / "cpp2il"
 
     extract_pinned(ml_zip, ml_dir, assets["melonloader"]["sha256"])
-    extract_pinned(ud_zip, ud_dir, assets["unityDependencies"]["sha256"])
     extract_pinned(dn_zip, dn_dir, assets["dotnetPortable"]["sha256"])
     c2_dir.mkdir(parents=True, exist_ok=True)
     c2_target = c2_dir / "Cpp2IL.exe"
@@ -181,7 +174,6 @@ def fetch_and_extract_upstream(lock: dict, cache_dir: Path) -> dict[str, Path]:
 
     return {
         "melonloader": ml_dir,
-        "unity_deps": ud_dir,
         "dotnet": dn_dir,
         "cpp2il_exe": c2_target,
         "cpp2il_scrs_dll": scrs_dll,
@@ -263,7 +255,7 @@ def assemble_overlay_tree(
     dotnet_dest = stage_dir / "MelonLoader" / "Dependencies" / "dotnet"
     shutil.copytree(upstream_paths["dotnet"], dotnet_dest, dirs_exist_ok=True)
 
-    # 3. Pre-bundled Il2CppAssemblyGenerator assets for offline Unity 6000.7 + metadata v112 boot
+    # 3. The Cpp2IL build that reads this game (Unity 6000.7, metadata v112)
     gen_dir = stage_dir / "MelonLoader" / "Dependencies" / "Il2CppAssemblyGenerator"
     cpp2il_dest = gen_dir / "Cpp2IL" / "Cpp2IL.exe"
     cpp2il_dest.parent.mkdir(parents=True, exist_ok=True)
@@ -273,12 +265,11 @@ def assemble_overlay_tree(
     scrs_dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(upstream_paths["cpp2il_scrs_dll"], scrs_dest)
 
-    ud_dest = gen_dir / "UnityDependencies"
-    shutil.copytree(upstream_paths["unity_deps"], ud_dest, dirs_exist_ok=True)
-
+    # Unity's own libraries have no licence to pass on, so they never go into the package. "0.0.0.0" is
+    # MelonLoader's word for "not here": it then downloads them itself at the first start.
     gen_cfg = (
         "[Il2CppAssemblyGenerator]\n"
-        f'UnityVersion = "{lock["unityVersion"]}"\n'
+        'UnityVersion = "0.0.0.0"\n'
         f'DumperVersion = "{lock["assets"]["cpp2il"]["version"]}"\n'
         f'DumperSCRSVersion = "{lock["assets"]["cpp2ilStrippedCodeRegPlugin"]["version"]}"\n'
     )
@@ -325,7 +316,18 @@ def assemble_overlay_tree(
     return stage_dir
 
 
+def refuse_unity_files(stage_dir: Path) -> None:
+    """Unity's libraries must not be passed on, whoever puts them there."""
+    found = [p.relative_to(stage_dir).as_posix() for p in stage_dir.rglob("*")
+             if p.name == "UnityDependencies" or (p.name.startswith(("UnityEngine.", "Unity."))
+                                                  # MelonLoader's own helpers, Apache-2.0 like the rest of it.
+                                                  and not p.name.startswith("UnityEngine.Il2Cpp"))]
+    if found:
+        raise RuntimeError(f"Unity's own files must not be in the package: {found[:5]}")
+
+
 def pack_overlay_zip(stage_dir: Path, zip_path: Path) -> tuple[int, str]:
+    refuse_unity_files(stage_dir)
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     file_count = 0
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:

@@ -87,6 +87,10 @@ The toggle only renames OpenRH's own `winhttp.dll`. It warns when another MelonL
 
 `OpenRH/openrh-manifest.json` lists `loaderRewrittenFiles`: shipped files the loader changes at run time. A launcher should not treat those changes as player edits.
 
+## The first start needs the internet
+
+MelonLoader downloads Unity's own libraries (4.3 MB) at the first start, because nobody may pass them on in a package. It does so again when OpenRH was removed and put back.
+
 ## Offline Patch Preflight
 
 Checks every `[RhSafePatch]` in one or more DLLs against the game's generated interop assemblies, without starting the game. It verifies that the target type, method, overload and Prefix/Postfix/Finalizer parameters resolve; no game code is executed. OpenRH's own patches are in `OpenRH.Game.dll` and `OpenRH.Overlay.dll`.

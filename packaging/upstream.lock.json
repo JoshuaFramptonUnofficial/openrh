@@ -1,6 +1,6 @@
 {
-  "openrhVersion": "0.4.0",
-  "checkedGameBuilds": [27615308, 27655002, 27696340, 27720280, 27748924],
+  "openrhVersion": "0.4.1",
+  "checkedGameBuilds": [27615308, 27655002, 27696340, 27720280, 27748924, 27792949],
   "unityVersion": "6000.7.0",
   "il2cppMetadataVersion": 112,
   "assets": {
@@ -11,13 +11,6 @@
       "sha256": "d9907a43f57b8301e5564273e06c143b2acff10df1dfa3722f07ef7ad628e9fc",
       "sizeBytes": 23726868,
       "licence": "Apache-2.0"
-    },
-    "unityDependencies": {
-      "version": "6000.7.0",
-      "filename": "UnityDependencies_6000.7.0_Managed.zip",
-      "url": "https://github.com/LavaGang/MelonLoader.UnityDependencies/releases/download/6000.7.0/Managed.zip",
-      "sha256": "ba556c5ca1da971a22e6739b26c6381d0afb3f1d34b395d756bec50979e10841",
-      "sizeBytes": 4296491
     },
     "dotnetPortable": {
       "version": "6.0.36",
