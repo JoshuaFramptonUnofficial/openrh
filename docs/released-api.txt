@@ -1,4 +1,4 @@
-# 0.4.0
+# 0.4.1
 OpenRH.API.Assets.IRhAssetLoader : interface IRhAssetLoader
 OpenRH.API.Assets.IRhAssetLoader.bool TryLoadAssetBundle(string filePath, out object? bundle, out string? error)
 OpenRH.API.Assets.IRhAssetLoader.bool TryLoadAssetFromBundle(object bundle, string assetName, Type assetType, out object? asset, out string? error)
